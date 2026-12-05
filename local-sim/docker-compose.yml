@@ -1,0 +1,183 @@
+name: hybrid-stock-omnichannel-local-sim
+
+networks:
+  psc_net:
+    driver: bridge
+    internal: true
+  edge_net:
+    driver: bridge
+  onprem_net:
+    driver: bridge
+
+services:
+  spanner-emulator:
+    image: gcr.io/cloud-spanner-emulator/emulator:1.5.24@sha256:f78b14fe7e4632fc0b3c65e15101ebbbcf242857de9851d3c0baea94bd269b5e
+    ports:
+      - "127.0.0.1:9010:9010"
+      - "127.0.0.1:9020:9020"
+    networks:
+      - edge_net
+    healthcheck:
+      test: ["CMD-SHELL", "test -x /gateway_main"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  mongodb-atlas-sim:
+    image: mongo:7.0.14@sha256:0032d2ca20db5fa34926f196c8a43b74e34ed239a7f2453ff1505b6f12ba8ea6
+    command: ["--bind_ip_all", "--port", "27017"]
+    networks:
+      - psc_net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  valkey-session:
+    image: valkey/valkey:8.0.1@sha256:c5d4f082b76d433a38274ebb38a43cff19829a062928bdcc45611135ef54e608
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "allkeys-lru"]
+    environment:
+      VALKEY_SESSION_TTL_SECONDS: "2592000"
+    ports:
+      - "127.0.0.1:6379:6379"
+    networks:
+      - edge_net
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  localstack-aws:
+    image: localstack/localstack:3.8.1@sha256:b279c01f4cfb8f985a482e4014cabc1e2697b9d7a6c8c8db2e40f4d9f93687c7
+    environment:
+      SERVICES: "s3,dynamodb"
+      DEFAULT_REGION: "us-east-1"
+      WORM_RETENTION_MONTHS: "84"
+      SESSION_TTL_DAYS: "30"
+    ports:
+      - "127.0.0.1:4566:4566"
+    volumes:
+      - ./localstack/init-worm.sh:/etc/localstack/init/ready.d/init-worm.sh:ro
+    networks:
+      - edge_net
+    healthcheck:
+      test: ["CMD", "awslocal", "s3api", "list-buckets"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frr-onprem:
+    image: quay.io/frrouting/frr:10.2.1@sha256:e47e67bd612030cb1bedee2bde85b73913f2ea021573b749deb21d94940f03c1
+    environment:
+      FRR_ASN: "65000"
+    volumes:
+      - ./frr/daemons:/etc/frr/daemons:ro
+      - ./frr/frr-onprem.conf:/etc/frr/frr.conf:ro
+    networks:
+      - onprem_net
+    healthcheck:
+      test: ["CMD", "vtysh", "-c", "show bgp summary"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  frr-cloud-ncc:
+    image: quay.io/frrouting/frr:10.2.1@sha256:e47e67bd612030cb1bedee2bde85b73913f2ea021573b749deb21d94940f03c1
+    environment:
+      FRR_ASN: "65010"
+    volumes:
+      - ./frr/daemons:/etc/frr/daemons:ro
+      - ./frr/frr-cloud.conf:/etc/frr/frr.conf:ro
+    networks:
+      - onprem_net
+      - edge_net
+    healthcheck:
+      test: ["CMD", "vtysh", "-c", "show bgp summary"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  frr-cloud-failover:
+    image: quay.io/frrouting/frr:10.2.1@sha256:e47e67bd612030cb1bedee2bde85b73913f2ea021573b749deb21d94940f03c1
+    environment:
+      FRR_ASN: "65020"
+    volumes:
+      - ./frr/daemons:/etc/frr/daemons:ro
+      - ./frr/frr-cloud-failover.conf:/etc/frr/frr.conf:ro
+    networks:
+      - onprem_net
+      - edge_net
+    healthcheck:
+      test: ["CMD", "vtysh", "-c", "show bgp summary"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  haproxy-anycast-edge:
+    image: haproxy:3.0.6@sha256:fc519739752cc47c73fecc3ecb08d5b4b6671633a52819412a0fd0a94e2525f6
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:9090:9090"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    networks:
+      - edge_net
+    healthcheck:
+      test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    user: "65534:65534"
+    read_only: true
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.enable-lifecycle"
+    tmpfs:
+      - /prometheus:rw,noexec,nosuid,uid=65534,gid=65534,mode=0755
+      - /tmp:rw,noexec,nosuid,uid=65534,gid=65534,mode=0755
+    ports:
+      - "127.0.0.1:9091:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../k8s/observability/rules/omnichannel_alerts.yml:/etc/prometheus/rules/omnichannel_alerts.yml:ro
+    networks:
+      - edge_net
+    healthcheck:
+      test: ["CMD", "promtool", "check", "config", "/etc/prometheus/prometheus.yml"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  grafana:
+    image: grafana/grafana:11.3.0@sha256:a0f881232a6fb71a0554a47d0fe2203b6888fe77f4cefb7ea62bed7eb54e13c3
+    user: "65534:65534"
+    read_only: true
+    environment:
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    tmpfs:
+      - /var/lib/grafana:rw,noexec,nosuid,uid=65534,gid=65534
+      - /tmp:rw,noexec,nosuid,uid=65534,gid=65534
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - edge_net
+    depends_on:
+      - prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /usr/share/grafana/conf/defaults.ini"]
+      interval: 15s
+      timeout: 5s
+      retries: 3

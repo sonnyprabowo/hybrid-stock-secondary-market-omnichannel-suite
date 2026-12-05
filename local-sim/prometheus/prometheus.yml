@@ -1,0 +1,42 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/omnichannel_alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+    metric_relabel_configs:
+      - action: labeldrop
+        regex: "(email|user_email|account_id|client_ip|bearer|token|authorization|ssn|phone)"
+
+  - job_name: ws-web-gateway
+    static_configs:
+      - targets: ["ws-web-gateway.ws-web.svc.cluster.local:8080"]
+    metric_relabel_configs:
+      - action: labeldrop
+        regex: "(email|user_email|account_id|client_ip|bearer|token|authorization|ssn|phone)"
+
+  - job_name: desktop-grpc-gw
+    static_configs:
+      - targets: ["desktop-grpc-gw.grpc-desktop.svc.cluster.local:9090"]
+    metric_relabel_configs:
+      - action: labeldrop
+        regex: "(email|user_email|account_id|client_ip|bearer|token|authorization|ssn|phone)"
+
+  - job_name: mobile-delta-gw
+    static_configs:
+      - targets: ["mobile-delta-gw.mobile-delta.svc.cluster.local:8081"]
+    metric_relabel_configs:
+      - action: labeldrop
+        regex: "(email|user_email|account_id|client_ip|bearer|token|authorization|ssn|phone)"
+
+  - job_name: system-auth-gateway
+    static_configs:
+      - targets: ["system-auth-gateway.system-auth.svc.cluster.local:8443"]
+    metric_relabel_configs:
+      - action: labeldrop
+        regex: "(email|user_email|account_id|client_ip|bearer|token|authorization|ssn|phone)"

@@ -1,0 +1,26 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: hybrid-stock-omnichannel-local
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 30090
+        hostPort: 9090
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+  - role: worker
+    labels:
+      workload-pool: ws-web
+  - role: worker
+    labels:
+      workload-pool: grpc-desktop
+  - role: worker
+    labels:
+      workload-pool: mobile-delta
+  - role: worker
+    labels:
+      workload-pool: system-auth
