@@ -1,0 +1,142 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: trader-sa
+  namespace: ws-web
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: trader
+  namespace: ws-web
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-006
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["trading-symbols-allowlist"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: trader-binding
+  namespace: ws-web
+subjects:
+  - kind: ServiceAccount
+    name: trader-sa
+    namespace: ws-web
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: trader
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: read-only-auditor-sa
+  namespace: system-auth
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: read-only-auditor
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-006
+rules:
+  - apiGroups: [""]
+    resources: ["events", "configmaps"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: read-only-auditor-binding
+  namespace: system-auth
+subjects:
+  - kind: ServiceAccount
+    name: read-only-auditor-sa
+    namespace: system-auth
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: read-only-auditor
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: risk-platform-operator-sa
+  namespace: system-auth
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: risk-platform-operator
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-006
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: risk-platform-operator-binding
+  namespace: system-auth
+subjects:
+  - kind: ServiceAccount
+    name: risk-platform-operator-sa
+    namespace: system-auth
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: risk-platform-operator
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cicd-workload-identity-sa
+  namespace: system-auth
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cicd-workload-identity
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-006
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cicd-workload-identity-binding
+  namespace: system-auth
+subjects:
+  - kind: ServiceAccount
+    name: cicd-workload-identity-sa
+    namespace: system-auth
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cicd-workload-identity

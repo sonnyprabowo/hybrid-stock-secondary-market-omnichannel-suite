@@ -1,0 +1,131 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ws-web
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-006
+    workload-pool: ws-web
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: ws-web-quota
+  namespace: ws-web
+spec:
+  hard:
+    pods: "32"
+    requests.cpu: "8"
+    requests.memory: 16Gi
+    limits.cpu: "16"
+    limits.memory: 32Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: ws-web-limits
+  namespace: ws-web
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 250m
+        memory: 256Mi
+      default:
+        cpu: 1000m
+        memory: 1Gi
+      max:
+        cpu: "4"
+        memory: 4Gi
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: pool-ws-web-priority
+value: 900000
+globalDefault: false
+description: Priority class for GKE Pool 1 ws-web gateway workloads.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ws-web-sa
+  namespace: ws-web
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ws-web-gateway
+  namespace: ws-web
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-005
+    workload-pool: ws-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hybrid-stock-omnichannel-suite
+      workload-pool: ws-web
+  template:
+    metadata:
+      labels:
+        app: hybrid-stock-omnichannel-suite
+        component: comp-005
+        workload-pool: ws-web
+    spec:
+      serviceAccountName: ws-web-sa
+      automountServiceAccountToken: false
+      priorityClassName: pool-ws-web-priority
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      nodeSelector:
+        workload-pool: ws-web
+      tolerations:
+        - key: workload-pool
+          operator: Equal
+          value: ws-web
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web-ws-gw
+          image: registry.example.com/omnichannel/web-ws-gw@sha256:1111111111111111111111111111111111111111111111111111111111111111
+          ports:
+            - name: wss
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: tmp-ephemeral
+              mountPath: /tmp
+      volumes:
+        - name: tmp-ephemeral
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi

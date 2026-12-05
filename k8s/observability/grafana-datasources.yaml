@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-012
+    workload-pool: system-auth
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus-Private-Plane
+        type: prometheus
+        access: proxy
+        url: http://prometheus.internal.example.com:9090
+        isDefault: true
+        editable: false
+        jsonData:
+          timeInterval: "15s"

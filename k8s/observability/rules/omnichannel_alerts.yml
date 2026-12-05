@@ -1,0 +1,64 @@
+groups:
+  - name: omnichannel_slo_and_static_alerts
+    rules:
+      - alert: OrderApiFastBurnRate
+        expr: (1 - (sum(rate(order_api_success_total[5m])) / sum(rate(order_api_requests_total[5m])))) > (14.4 * 0.0005)
+          and (1 - (sum(rate(order_api_success_total[1h])) / sum(rate(order_api_requests_total[1h])))) > (14.4 * 0.0005)
+        labels:
+          severity: critical
+          component: comp-012
+        annotations:
+          summary: Order API fast error-budget burn rate exceeded (5m/1h > 14.4x).
+      - alert: OrderApiSlowBurnRate
+        expr: (1 - (sum(rate(order_api_success_total[30m])) / sum(rate(order_api_requests_total[30m])))) > (6 * 0.0005)
+          and (1 - (sum(rate(order_api_success_total[6h])) / sum(rate(order_api_requests_total[6h])))) > (6 * 0.0005)
+        labels:
+          severity: warning
+          component: comp-012
+        annotations:
+          summary: Order API slow error-budget burn rate exceeded (30m/6h > 6x).
+      - alert: RiskBreakerLatencyWarn
+        expr: risk_breaker_trip_latency_seconds >= 3
+        labels:
+          severity: warning
+          component: comp-012
+        annotations:
+          summary: Risk circuit breaker trip latency >= 3s warning threshold.
+      - alert: RiskBreakerLatencyCrit
+        expr: risk_breaker_trip_latency_seconds >= 5
+        labels:
+          severity: critical
+          component: comp-012
+        annotations:
+          summary: Risk circuit breaker trip latency >= 5s critical threshold.
+      - alert: OrderAckLatencyProdHigh
+        expr: histogram_quantile(0.99, sum(rate(order_ack_latency_seconds_bucket{env="prod"}[5m])) by (le)) > 0.100
+        labels:
+          severity: warning
+          env: prod
+          component: comp-012
+        annotations:
+          summary: Prod order acknowledgement p99 latency > 100ms.
+      - alert: OrderAckLatencyLocalSimHigh
+        expr: histogram_quantile(0.99, sum(rate(order_ack_latency_seconds_bucket{env="local-sim"}[5m])) by (le)) > 0.250
+        labels:
+          severity: warning
+          env: local-sim
+          component: comp-012
+        annotations:
+          summary: Local-sim order acknowledgement p99 latency > 250ms.
+      - alert: MissedExecutionFills
+        expr: increase(missed_fills_total[5m]) > 0
+        labels:
+          severity: critical
+          component: comp-012
+        annotations:
+          summary: Missed execution fills detected in 5m window.
+      - alert: ScrapeTargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: comp-012
+        annotations:
+          summary: Private-plane Prometheus scrape target down for >= 1m.

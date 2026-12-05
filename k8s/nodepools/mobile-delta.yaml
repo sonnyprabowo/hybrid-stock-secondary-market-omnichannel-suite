@@ -1,0 +1,131 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mobile-delta
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-006
+    workload-pool: mobile-delta
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: mobile-delta-quota
+  namespace: mobile-delta
+spec:
+  hard:
+    pods: "32"
+    requests.cpu: "8"
+    requests.memory: 16Gi
+    limits.cpu: "16"
+    limits.memory: 32Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: mobile-delta-limits
+  namespace: mobile-delta
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 250m
+        memory: 256Mi
+      default:
+        cpu: 1000m
+        memory: 1Gi
+      max:
+        cpu: "4"
+        memory: 4Gi
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: pool-mobile-delta-priority
+value: 850000
+globalDefault: false
+description: Priority class for GKE Pool 3 mobile-delta gateway workloads.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mobile-delta-sa
+  namespace: mobile-delta
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mobile-delta-gateway
+  namespace: mobile-delta
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-004
+    workload-pool: mobile-delta
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hybrid-stock-omnichannel-suite
+      workload-pool: mobile-delta
+  template:
+    metadata:
+      labels:
+        app: hybrid-stock-omnichannel-suite
+        component: comp-004
+        workload-pool: mobile-delta
+    spec:
+      serviceAccountName: mobile-delta-sa
+      automountServiceAccountToken: false
+      priorityClassName: pool-mobile-delta-priority
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      nodeSelector:
+        workload-pool: mobile-delta
+      tolerations:
+        - key: workload-pool
+          operator: Equal
+          value: mobile-delta
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mobile-delta-gw
+          image: registry.example.com/omnichannel/mobile-delta-gw@sha256:3333333333333333333333333333333333333333333333333333333333333333
+          ports:
+            - name: delta-wss
+              containerPort: 8081
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: tmp-ephemeral
+              mountPath: /tmp
+      volumes:
+        - name: tmp-ephemeral
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi

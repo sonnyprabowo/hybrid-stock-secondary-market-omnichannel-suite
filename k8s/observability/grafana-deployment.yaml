@@ -1,0 +1,162 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: grafana-sa
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-012
+    workload-pool: system-auth
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-012
+    workload-pool: system-auth
+    app.kubernetes.io/name: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hybrid-stock-omnichannel-suite
+      app.kubernetes.io/name: grafana
+      workload-pool: system-auth
+  template:
+    metadata:
+      labels:
+        app: hybrid-stock-omnichannel-suite
+        component: comp-012
+        app.kubernetes.io/name: grafana
+        workload-pool: system-auth
+    spec:
+      serviceAccountName: grafana-sa
+      automountServiceAccountToken: false
+      priorityClassName: pool-system-auth-priority
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      nodeSelector:
+        workload-pool: system-auth
+      tolerations:
+        - key: workload-pool
+          operator: Equal
+          value: system-auth
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: grafana
+          image: registry.example.com/omnichannel/grafana@sha256:5555555555555555555555555555555555555555555555555555555555555555
+          env:
+            - name: GF_ANALYTICS_REPORTING_ENABLED
+              value: "false"
+            - name: GF_ANALYTICS_CHECK_FOR_UPDATES
+              value: "false"
+            - name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES
+              value: "false"
+            - name: GF_SECURITY_DISABLE_GRAVATAR
+              value: "true"
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+          ports:
+            - name: http-grafana
+              containerPort: 3000
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http-grafana
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http-grafana
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: grafana-datasources
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
+            - name: grafana-dashboards-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+            - name: grafana-dashboard-omnichannel
+              mountPath: /var/lib/grafana/dashboards
+              readOnly: true
+            - name: grafana-data
+              mountPath: /var/lib/grafana
+            - name: grafana-logs
+              mountPath: /var/log/grafana
+            - name: tmp-ephemeral
+              mountPath: /tmp
+      volumes:
+        - name: grafana-datasources
+          configMap:
+            name: grafana-datasources
+        - name: grafana-dashboards-provider
+          configMap:
+            name: grafana-dashboards-provider
+        - name: grafana-dashboard-omnichannel
+          configMap:
+            name: grafana-dashboard-omnichannel
+        - name: grafana-data
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+        - name: grafana-logs
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+        - name: tmp-ephemeral
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-012
+    workload-pool: system-auth
+spec:
+  type: ClusterIP
+  selector:
+    app: hybrid-stock-omnichannel-suite
+    app.kubernetes.io/name: grafana
+    workload-pool: system-auth
+  ports:
+    - name: http-grafana
+      port: 3000
+      targetPort: http-grafana
+      protocol: TCP

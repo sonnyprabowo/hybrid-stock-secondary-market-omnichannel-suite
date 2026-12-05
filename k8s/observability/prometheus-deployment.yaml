@@ -1,0 +1,151 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus-sa
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-012
+    workload-pool: system-auth
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-012
+    workload-pool: system-auth
+    app.kubernetes.io/name: prometheus
+  annotations:
+    observability.omnichannel.example.com/tsdb-uid-gid: "uid=65534,gid=65534"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hybrid-stock-omnichannel-suite
+      app.kubernetes.io/name: prometheus
+      workload-pool: system-auth
+  template:
+    metadata:
+      labels:
+        app: hybrid-stock-omnichannel-suite
+        component: comp-012
+        app.kubernetes.io/name: prometheus
+        workload-pool: system-auth
+      annotations:
+        observability.omnichannel.example.com/tsdb-uid-gid: "uid=65534,gid=65534"
+    spec:
+      serviceAccountName: prometheus-sa
+      automountServiceAccountToken: false
+      priorityClassName: pool-system-auth-priority
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      nodeSelector:
+        workload-pool: system-auth
+      tolerations:
+        - key: workload-pool
+          operator: Equal
+          value: system-auth
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=30d
+            - --web.enable-lifecycle
+          ports:
+            - name: http-metrics
+              containerPort: 9090
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http-metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http-metrics
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          volumeMounts:
+            - name: prometheus-config
+              mountPath: /etc/prometheus/prometheus.yml
+              subPath: prometheus.yml
+              readOnly: true
+            - name: prometheus-rules
+              mountPath: /etc/prometheus/rules
+              readOnly: true
+            - name: prometheus-tsdb
+              mountPath: /prometheus
+            - name: tmp-ephemeral
+              mountPath: /tmp
+      volumes:
+        - name: prometheus-config
+          configMap:
+            name: prometheus-config
+        - name: prometheus-rules
+          configMap:
+            name: prometheus-rules
+        - name: prometheus-tsdb
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+        - name: tmp-ephemeral
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-012
+    workload-pool: system-auth
+  annotations:
+    observability.omnichannel.example.com/private-dns: "prometheus.internal.example.com -> prometheus.system-auth.svc.cluster.local"
+spec:
+  type: ClusterIP
+  selector:
+    app: hybrid-stock-omnichannel-suite
+    app.kubernetes.io/name: prometheus
+    workload-pool: system-auth
+  ports:
+    - name: http-metrics
+      port: 9090
+      targetPort: http-metrics
+      protocol: TCP

@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards-provider
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-012
+    workload-pool: system-auth
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: omnichannel-slo
+        orgId: 1
+        folder: Omnichannel
+        type: file
+        disableDeletion: true
+        editable: false
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-omnichannel
+  namespace: system-auth
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-012
+    workload-pool: system-auth
+data:
+  omnichannel-slo.json: |
+    {
+      "id": null,
+      "uid": "omnichannel-slo-overview",
+      "title": "Omnichannel Private-Plane SLO & Risk Overview",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "15s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Order API Error Budget Burn (5m)",
+          "targets": [
+            {
+              "expr": "1 - (sum(rate(order_api_success_total[5m])) / sum(rate(order_api_requests_total[5m])))"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Order Ack p99 Latency (s)",
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.99, sum(rate(order_ack_latency_seconds_bucket[5m])) by (le, env))"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Risk Breaker Trip Latency (s)",
+          "targets": [
+            {
+              "expr": "max(risk_breaker_trip_latency_seconds)"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Missed Execution Fills (5m)",
+          "targets": [
+            {
+              "expr": "sum(increase(missed_fills_total[5m]))"
+            }
+          ]
+        }
+      ]
+    }

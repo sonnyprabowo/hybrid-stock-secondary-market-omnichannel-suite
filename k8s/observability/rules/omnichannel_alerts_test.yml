@@ -1,0 +1,185 @@
+rule_files:
+  - omnichannel_alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # 1. Baseline healthy traffic: zero alerts fire
+  - interval: 1m
+    input_series:
+      - series: 'order_api_requests_total{service="ws-web-gateway"}'
+        values: '0+100x370'
+      - series: 'order_api_success_total{service="ws-web-gateway"}'
+        values: '0+100x370'
+      - series: 'risk_breaker_trip_latency_seconds{pool="core"}'
+        values: '1.2x10'
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="0.05"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="0.1"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="0.25"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="0.5"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="+Inf"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="0.05"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="0.1"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="0.25"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="0.5"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="+Inf"}'
+        values: '0+10x10'
+      - series: 'missed_fills_total{pool="core"}'
+        values: '0x10'
+      - series: 'up{job="ws-web-gateway"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 365m
+        alertname: OrderApiFastBurnRate
+        exp_alerts: []
+      - eval_time: 365m
+        alertname: OrderApiSlowBurnRate
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: RiskBreakerLatencyWarn
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: RiskBreakerLatencyCrit
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OrderAckLatencyProdHigh
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OrderAckLatencyLocalSimHigh
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: MissedExecutionFills
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ScrapeTargetDown
+        exp_alerts: []
+
+  # 2. Fast & slow burn rates firing
+  - interval: 1m
+    input_series:
+      - series: 'order_api_requests_total{service="ws-web-gateway"}'
+        values: '0+100x370'
+      - series: 'order_api_success_total{service="ws-web-gateway"}'
+        values: '0+98x370'
+    alert_rule_test:
+      - eval_time: 365m
+        alertname: OrderApiFastBurnRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: comp-012
+            exp_annotations:
+              summary: Order API fast error-budget burn rate exceeded (5m/1h > 14.4x).
+      - eval_time: 365m
+        alertname: OrderApiSlowBurnRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: comp-012
+            exp_annotations:
+              summary: Order API slow error-budget burn rate exceeded (30m/6h > 6x).
+
+  # 3. Risk breaker warning-only (3.5s) vs critical (5.5s)
+  - interval: 1m
+    input_series:
+      - series: 'risk_breaker_trip_latency_seconds{pool="core"}'
+        values: '3.5 3.5 3.5 5.5 5.5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: RiskBreakerLatencyWarn
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: comp-012
+              pool: core
+            exp_annotations:
+              summary: Risk circuit breaker trip latency >= 3s warning threshold.
+      - eval_time: 1m
+        alertname: RiskBreakerLatencyCrit
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: RiskBreakerLatencyCrit
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: comp-012
+              pool: core
+            exp_annotations:
+              summary: Risk circuit breaker trip latency >= 5s critical threshold.
+
+  # 4. OrderAckLatencyProdHigh, OrderAckLatencyLocalSimHigh, MissedExecutionFills, ScrapeTargetDown
+  - interval: 1m
+    input_series:
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="0.05"}'
+        values: '0+0x10'
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="0.1"}'
+        values: '0+0x10'
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="0.25"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="0.5"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="prod",le="+Inf"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="0.05"}'
+        values: '0+0x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="0.1"}'
+        values: '0+0x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="0.25"}'
+        values: '0+0x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="0.5"}'
+        values: '0+10x10'
+      - series: 'order_ack_latency_seconds_bucket{env="local-sim",le="+Inf"}'
+        values: '0+10x10'
+      - series: 'missed_fills_total{pool="core"}'
+        values: '0+1x10'
+      - series: 'up{job="ws-web-gateway"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: OrderAckLatencyProdHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: prod
+              component: comp-012
+            exp_annotations:
+              summary: Prod order acknowledgement p99 latency > 100ms.
+      - eval_time: 5m
+        alertname: OrderAckLatencyLocalSimHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: local-sim
+              component: comp-012
+            exp_annotations:
+              summary: Local-sim order acknowledgement p99 latency > 250ms.
+      - eval_time: 5m
+        alertname: MissedExecutionFills
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: comp-012
+              pool: core
+            exp_annotations:
+              summary: Missed execution fills detected in 5m window.
+      - eval_time: 0m
+        alertname: ScrapeTargetDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ScrapeTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: comp-012
+              job: ws-web-gateway
+            exp_annotations:
+              summary: Private-plane Prometheus scrape target down for >= 1m.

@@ -1,0 +1,131 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: grpc-desktop
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-006
+    workload-pool: grpc-desktop
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: grpc-desktop-quota
+  namespace: grpc-desktop
+spec:
+  hard:
+    pods: "32"
+    requests.cpu: "16"
+    requests.memory: 32Gi
+    limits.cpu: "32"
+    limits.memory: 64Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: grpc-desktop-limits
+  namespace: grpc-desktop
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 500m
+        memory: 512Mi
+      default:
+        cpu: "2"
+        memory: 2Gi
+      max:
+        cpu: "8"
+        memory: 8Gi
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: pool-grpc-desktop-priority
+value: 950000
+globalDefault: false
+description: Priority class for GKE Pool 2 grpc-desktop low-latency binary stream workloads.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: grpc-desktop-sa
+  namespace: grpc-desktop
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grpc-desktop-gateway
+  namespace: grpc-desktop
+  labels:
+    app: hybrid-stock-omnichannel-suite
+    component: comp-003
+    workload-pool: grpc-desktop
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hybrid-stock-omnichannel-suite
+      workload-pool: grpc-desktop
+  template:
+    metadata:
+      labels:
+        app: hybrid-stock-omnichannel-suite
+        component: comp-003
+        workload-pool: grpc-desktop
+    spec:
+      serviceAccountName: grpc-desktop-sa
+      automountServiceAccountToken: false
+      priorityClassName: pool-grpc-desktop-priority
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      nodeSelector:
+        workload-pool: grpc-desktop
+      tolerations:
+        - key: workload-pool
+          operator: Equal
+          value: grpc-desktop
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: desktop-grpc-gw
+          image: registry.example.com/omnichannel/desktop-grpc-gw@sha256:2222222222222222222222222222222222222222222222222222222222222222
+          ports:
+            - name: grpc
+              containerPort: 9090
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: tmp-ephemeral
+              mountPath: /tmp
+      volumes:
+        - name: tmp-ephemeral
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi

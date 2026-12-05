@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: system-auth
+resources:
+  - prometheus-config.yaml
+  - prometheus-deployment.yaml
+  - grafana-datasources.yaml
+  - grafana-dashboard.yaml
+  - grafana-deployment.yaml
+  - observability-networkpolicy.yaml
+configMapGenerator:
+  - name: prometheus-rules
+    files:
+      - rules/omnichannel_alerts.yml
+generatorOptions:
+  disableNameSuffixHash: true
