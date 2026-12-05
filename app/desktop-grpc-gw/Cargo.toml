@@ -1,0 +1,8 @@
+[package]
+name = "desktop-grpc-gw"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Rust Desktop gRPC/Protobuf Gateway (grpc-desktop pool, port 9090, max_queue 10,000, <= 1 MiB frame cap, ResumeFromSeq replay, Anycast failover < 30s, fail-closed 503 ERR_RISK_HALT, MongoDB PSC read-only fallback)."
+
+[dependencies]

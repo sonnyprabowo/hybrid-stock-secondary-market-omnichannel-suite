@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Omnichannel Trading</string>
+    <string name="risk_halt_banner">Trading Halted: Risk breaker active</string>
+    <string name="order_submit">Submit Order</string>
+    <string name="ticker_label">Ticker Symbol</string>
+    <string name="quantity_label">Quantity</string>
+    <string name="limit_price_label">Limit Price</string>
+    <string name="fcm_fallback_notice">In-band delta replay active</string>
+</resources>

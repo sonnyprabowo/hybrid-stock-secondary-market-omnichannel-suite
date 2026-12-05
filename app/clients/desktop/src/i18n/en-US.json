@@ -1,0 +1,9 @@
+{
+  "desktop.title": "Omnichannel Desktop Terminal",
+  "desktop.grpcConnected": "gRPC Depth Stream Active",
+  "desktop.pscFallback": "Workspace Read-Only Fallback Active",
+  "desktop.updateVerified": "Ed25519 Release Verified",
+  "desktop.orderSubmit": "Send Limit Order",
+  "desktop.riskHalt": "Risk Breaker Halt Active",
+  "desktop.keyboardHelp": "Press Escape to dismiss alerts"
+}

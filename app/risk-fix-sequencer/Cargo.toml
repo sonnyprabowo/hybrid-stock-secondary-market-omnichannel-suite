@@ -1,0 +1,8 @@
+[package]
+name = "risk-fix-sequencer"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Air-gapped On-Premises FIX 4.4 / binary drop-copy sequencer, HSM PKCS#11 signing adapter, and < 5s fail-closed risk circuit breaker."
+
+[dependencies]

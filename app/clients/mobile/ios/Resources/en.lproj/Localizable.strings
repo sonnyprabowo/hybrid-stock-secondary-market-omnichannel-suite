@@ -1,0 +1,7 @@
+"app_name" = "Omnichannel Trading";
+"risk_halt_banner" = "Trading Halted: Risk breaker active";
+"order_submit" = "Submit Order";
+"ticker_label" = "Ticker Symbol";
+"quantity_label" = "Quantity";
+"limit_price_label" = "Limit Price";
+"fcm_fallback_notice" = "In-band delta replay active";

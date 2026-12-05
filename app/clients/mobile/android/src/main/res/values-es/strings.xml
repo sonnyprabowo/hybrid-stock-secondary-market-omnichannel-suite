@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Comercio Omnicanal</string>
+    <string name="risk_halt_banner">Mercado Pausado: Disyuntor activo</string>
+    <string name="order_submit">Enviar Orden</string>
+    <string name="ticker_label">Simbolo</string>
+    <string name="quantity_label">Cantidad</string>
+    <string name="limit_price_label">Precio Limite</string>
+    <string name="fcm_fallback_notice">Reproduccion delta en banda activa</string>
+</resources>

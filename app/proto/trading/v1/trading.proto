@@ -1,0 +1,70 @@
+syntax = "proto3";
+package trading.v1;
+
+// Canonical v1 order submission intent across Web, Desktop, and Mobile channels.
+message OrderIntent {
+  string schema_version = 1; // "1.0.0" additive evolution
+  string idempotency_key = 2;
+  string account_id = 3;
+  string symbol = 4;         // Synthetic only: ACME, NOVA, GLOB, VRTX-SIM
+  string side = 5;           // BUY | SELL
+  int64 quantity = 6;        // > 0
+  int64 limit_price_micros = 7; // > 0
+  string channel = 8;        // WEB | DESKTOP | MOBILE
+  string app_check_digest = 9; // Required for MOBILE
+}
+
+// Monotonic per-account execution fill with HSM PKCS#11 signature.
+message ExecutionFill {
+  string schema_version = 1;
+  uint64 account_seq_id = 2; // Strictly monotonic per account
+  string order_id = 3;
+  string symbol = 4;
+  int64 filled_qty = 5;
+  int64 fill_price_micros = 6;
+  string hsm_signature = 7;  // On-Premises HSM PKCS#11 signature
+  int64 executed_at_unix_ns = 8;
+}
+
+// Gap-replay cursor requesting fills strictly after last_seen_seq.
+message ResumeFromSeq {
+  string schema_version = 1;
+  string account_id = 2;
+  uint64 last_seen_seq = 3;  // Gateway replays (last_seen_seq, head]
+}
+
+message BookLevel {
+  string side = 1;           // BID | ASK
+  int32 level = 2;
+  int64 price_micros = 3;
+  int64 size = 4;
+}
+
+// Delta-compressed order book frame for Mobile and Desktop streaming.
+message BookDelta {
+  string schema_version = 1;
+  string frame_type = 2;     // BOOK_DELTA | SNAPSHOT
+  string symbol = 3;
+  uint64 account_seq_id = 4;
+  repeated BookLevel changed_levels = 5;
+  int64 snapshot_bytes = 6;
+  int64 delta_bytes = 7;
+}
+
+// Immutable WORM-auditable risk circuit-breaker lifecycle event.
+message RiskBreakerEvent {
+  string schema_version = 1;
+  string event_type = 2;
+  string actor_id = 3;
+  uint64 account_seq_id = 4;
+  string hsm_signature = 5;
+  string reason = 6;
+  int64 tripped_at_unix_ns = 7;
+}
+
+service TradingGateway {
+  rpc SubmitOrder (OrderIntent) returns (ExecutionFill);
+  rpc StreamBook (ResumeFromSeq) returns (stream BookDelta);
+  rpc StreamFills (ResumeFromSeq) returns (stream ExecutionFill);
+  rpc ResumeFills (ResumeFromSeq) returns (stream ExecutionFill);
+}

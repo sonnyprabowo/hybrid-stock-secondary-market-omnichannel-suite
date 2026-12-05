@@ -1,0 +1,20 @@
+{
+  "app.title": "Omnichannel Trading Web",
+  "nav.workspace": "Workspace Presets",
+  "nav.localeToggle": "Switch Language",
+  "risk.haltTitle": "Trading Halted",
+  "risk.haltMessage": "Risk circuit breaker active. New orders suspended.",
+  "risk.dismiss": "Acknowledge Halt Notice",
+  "ticket.heading": "Order Ticket",
+  "ticket.symbol": "Ticker Symbol",
+  "ticket.side": "Order Side",
+  "ticket.sideBuy": "Buy",
+  "ticket.sideSell": "Sell",
+  "ticket.quantity": "Quantity",
+  "ticket.limitPrice": "Limit Price",
+  "ticket.submit": "Submit Order",
+  "ticket.idempotencyConflict": "Duplicate key with mismatched payload (409).",
+  "ticket.riskHaltedError": "Order rejected: risk breaker active (503).",
+  "ws.statusConnected": "WSS Connected",
+  "ws.statusReconnecting": "Reconnecting WSS"
+}

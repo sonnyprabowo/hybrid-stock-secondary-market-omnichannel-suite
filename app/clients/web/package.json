@@ -1,0 +1,12 @@
+{
+  "name": "omnichannel-web-spa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Clean-room Web SPA scaffold for trade.example.com (COMP-013)",
+  "scripts": {
+    "test": "node --test test/a11y_i18n.test.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

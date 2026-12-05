@@ -1,0 +1,9 @@
+{
+  "desktop.title": "Terminal de Escritorio Omnicanal",
+  "desktop.grpcConnected": "Flujo gRPC de Profundidad Activo",
+  "desktop.pscFallback": "Vista de Solo Lectura Activa",
+  "desktop.updateVerified": "Lanzamiento Ed25519 Verificado",
+  "desktop.orderSubmit": "Enviar Orden Limite",
+  "desktop.riskHalt": "Disyuntor de Riesgo Activo",
+  "desktop.keyboardHelp": "Presione Escape para cerrar alertas"
+}

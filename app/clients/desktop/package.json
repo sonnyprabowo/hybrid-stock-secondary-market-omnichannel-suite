@@ -1,0 +1,12 @@
+{
+  "name": "omnichannel-desktop-terminal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Clean-room Electron + Rust Desktop Terminal scaffold (COMP-013/009)",
+  "scripts": {
+    "test": "node --test test/desktop_a11y.test.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

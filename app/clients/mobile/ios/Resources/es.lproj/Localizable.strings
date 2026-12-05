@@ -1,0 +1,7 @@
+"app_name" = "Comercio Omnicanal";
+"risk_halt_banner" = "Mercado Pausado: Disyuntor activo";
+"order_submit" = "Enviar Orden";
+"ticker_label" = "Simbolo";
+"quantity_label" = "Cantidad";
+"limit_price_label" = "Precio Limite";
+"fcm_fallback_notice" = "Reproduccion delta en banda activa";

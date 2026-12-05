@@ -1,0 +1,20 @@
+{
+  "app.title": "Plataforma Bursatil Web",
+  "nav.workspace": "Vistas Guardadas",
+  "nav.localeToggle": "Cambiar Idioma",
+  "risk.haltTitle": "Mercado Pausado",
+  "risk.haltMessage": "Disyuntor de riesgo activo. Ordenes suspendidas.",
+  "risk.dismiss": "Confirmar Aviso de Pausa",
+  "ticket.heading": "Boleta de Orden",
+  "ticket.symbol": "Simbolo",
+  "ticket.side": "Lado",
+  "ticket.sideBuy": "Comprar",
+  "ticket.sideSell": "Vender",
+  "ticket.quantity": "Cantidad",
+  "ticket.limitPrice": "Precio Limite",
+  "ticket.submit": "Enviar Orden",
+  "ticket.idempotencyConflict": "Clave duplicada con datos distintos (409).",
+  "ticket.riskHaltedError": "Orden rechazada: disyuntor activo (503).",
+  "ws.statusConnected": "WSS Conectado",
+  "ws.statusReconnecting": "Reconectando WSS"
+}
