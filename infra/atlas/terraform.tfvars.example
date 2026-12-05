@@ -1,0 +1,13 @@
+# Synthetic example variables for infra/atlas (RFC 1918 / placeholder IDs).
+# Copy to terraform.tfvars locally; never commit real Atlas org IDs or API keys.
+
+atlas_org_id                 = "000000000000000000000000"
+atlas_project_name           = "omnichannel-trading-dev"
+gcp_project_id               = "example-omnichannel-dev"
+gcp_vpc_network_self_link    = "projects/example-omnichannel-dev/global/networks/omnichannel-gcp-vpc"
+gcp_psc_subnetwork_self_link = "projects/example-omnichannel-dev/regions/us-central1/subnetworks/omnichannel-atlas-psc"
+gcp_region                   = "us-central1"
+psc_cidr                     = "10.16.200.0/24"
+atlas_deletion_protection    = false
+atlas_instance_size          = "M30"
+environment                  = "dev"

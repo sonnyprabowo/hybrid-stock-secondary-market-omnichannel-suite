@@ -1,0 +1,63 @@
+# Synthetic example variables for infra/gcp (RFC 2606 / RFC 1918 / RFC 5737).
+# Copy to terraform.tfvars locally; inject secrets at apply time via Secret Manager.
+
+# BigQuery 90-Day Hot Replay
+bq_project_id          = "example-omnichannel-dev"
+bq_environment         = "dev"
+bq_hot_retention_days  = 90
+bq_deletion_protection = false
+
+# Firebase App Check & CI/CD OIDC WIF
+appcheck_project_id     = "example-omnichannel-dev"
+appcheck_environment    = "dev"
+appcheck_android_app_id = "1:123456789012:android:example00000000000000"
+appcheck_ios_app_id     = "1:123456789012:ios:example00000000000000"
+appcheck_token_ttl      = "3600s"
+appcheck_oidc_issuer_uri = "https://oidc.example.com/ci"
+appcheck_oidc_audience   = "https://iam.example.com/projects/example/locations/global/workloadIdentityPools/omnichannel-ci-wif-pool/providers/ci-oidc-provider"
+
+# GKE 4-Pool Private Cluster
+gke_project_id                    = "example-omnichannel-dev"
+gke_region                        = "us-central1"
+gke_environment                   = "dev"
+gke_cluster_name                  = "dev-omnichannel-trading-gke"
+gke_deletion_protection           = false
+gke_vpc_network                   = "omnichannel-gcp-vpc"
+gke_subnetwork                    = "omnichannel-gke-nodes"
+gke_pods_secondary_range_name     = "gke-pods"
+gke_services_secondary_range_name = "gke-services"
+gke_master_ipv4_cidr_block        = "172.16.0.0/28"
+gke_enable_private_endpoint       = false
+gke_master_authorized_cidr        = "10.16.0.0/16"
+
+# Cloud Monitoring Fallback
+monitoring_project_id           = "example-omnichannel-dev"
+monitoring_environment          = "dev"
+monitoring_alert_email          = "sre-alerts@example.com"
+monitoring_gke_cluster_name     = "omnichannel-gke-4pool"
+monitoring_enable_metrics_scope = true
+
+# Network Connectivity Center & HA VPN
+ncc_project_id        = "example-omnichannel-dev"
+ncc_region            = "us-central1"
+ncc_environment       = "dev"
+ncc_gke_nodes_cidr    = "10.16.0.0/20"
+ncc_gke_pods_cidr     = "10.16.64.0/18"
+ncc_gke_services_cidr = "10.16.128.0/20"
+ncc_atlas_psc_cidr    = "10.16.200.0/24"
+ncc_bgp_asn           = 65010
+ncc_aws_peer_asn      = 65020
+ncc_onprem_peer_asn   = 65000
+ncc_aws_peer_ip_a     = "198.51.100.1"
+ncc_aws_peer_ip_b     = "198.51.100.2"
+ncc_onprem_peer_ip_a  = "203.0.113.1"
+ncc_onprem_peer_ip_b  = "203.0.113.2"
+ncc_vpn_shared_secret = "replace-via-secret-manager-before-apply"
+
+# Cloud Spanner Order Ledger
+spanner_project_id          = "example-omnichannel-dev"
+spanner_environment         = "dev"
+spanner_instance_name       = "omnichannel-order-ledger"
+spanner_database_name       = "trading_ledger"
+spanner_processing_units    = 100
+spanner_deletion_protection = false

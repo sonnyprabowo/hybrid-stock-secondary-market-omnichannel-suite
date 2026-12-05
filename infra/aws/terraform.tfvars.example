@@ -1,0 +1,39 @@
+# Synthetic example variables for infra/aws (RFC 2606 / RFC 1918 / RFC 5737).
+# Copy to terraform.tfvars locally; never commit real account IDs, ARNs, or secrets.
+
+# Global Accelerator Anycast Edge
+aws_primary_region         = "us-east-1"
+aws_failover_region        = "us-west-2"
+aws_ga_environment         = "dev"
+aws_ga_domain_name         = "example.com"
+aws_ga_primary_vpc_cidr    = "10.26.0.0/16"
+aws_ga_failover_vpc_cidr   = "10.27.0.0/16"
+aws_ga_envoy_image         = "public.ecr.aws/envoyproxy/envoy@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+# Signed Desktop Auto-Updater CDN
+updater_environment            = "dev"
+updater_domain_name            = "updates.example.com"
+updater_acm_certificate_arn    = "arn:aws:acm:us-east-1:123456789012:certificate/11111111-1111-1111-1111-111111111111"
+updater_waf_web_acl_arn        = null
+updater_failover_region        = "us-west-2"
+updater_noncurrent_expire_days = 180
+updater_bucket_prefix          = "hybrid-stock-desktop-updates"
+
+# Transit Gateway HA VPN
+aws_tgw_environment = "dev"
+aws_tgw_asn         = 65020
+aws_tgw_gcp_asn     = 65010
+aws_tgw_gcp_peer_ip = "198.51.100.10"
+
+# WORM Audit Vault & Ephemeral Session Cache
+worm_environment         = "dev"
+worm_failover_region     = "us-west-2"
+worm_retention_years     = 7
+worm_deletion_protection = false
+worm_oidc_issuer_url     = "https://oidc.example.com/gke-pool4"
+worm_gke_namespace       = "system-auth"
+worm_gke_service_account = "worm-shipper"
+worm_bucket_prefix       = "omnichannel-worm-vault"
+cache_session_ttl_seconds = 2592000
+cache_redis_node_type    = "cache.t4g.small"
+cache_num_cache_clusters = 2

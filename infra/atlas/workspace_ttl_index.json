@@ -1,0 +1,69 @@
+{
+  "collection": "desktop_workspaces",
+  "max_bytes": 262144,
+  "pii_and_order_fields_forbidden": true,
+  "optimistic_concurrency": {
+    "field": "preset_version",
+    "type": "int",
+    "minimum": 1
+  },
+  "schema_validation": {
+    "bsonType": "object",
+    "required": [
+      "schema_version",
+      "workspace_id",
+      "user_id",
+      "preset_version",
+      "layout_json",
+      "updated_at"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "schema_version": {
+        "bsonType": "string",
+        "description": "Additive schema contract version (e.g. 1.0.0)."
+      },
+      "workspace_id": {
+        "bsonType": "string"
+      },
+      "user_id": {
+        "bsonType": "string"
+      },
+      "preset_version": {
+        "bsonType": "int",
+        "minimum": 1
+      },
+      "layout_json": {
+        "bsonType": "string",
+        "maxLength": 245760
+      },
+      "updated_at": {
+        "bsonType": "date"
+      },
+      "deleted_at": {
+        "bsonType": [
+          "date",
+          "null"
+        ]
+      }
+    }
+  },
+  "indexes": [
+    {
+      "name": "uniq_workspace_user_occ",
+      "keys": {
+        "user_id": 1,
+        "workspace_id": 1,
+        "preset_version": 1
+      },
+      "unique": true
+    },
+    {
+      "name": "ttl_deleted_at_30d",
+      "keys": {
+        "deleted_at": 1
+      },
+      "expireAfterSeconds": 2592000
+    }
+  ]
+}
