@@ -1,0 +1,113 @@
+name: CD Keyless OIDC WIF Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target deployment environment
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+      action:
+        description: Infrastructure lifecycle action
+        required: true
+        default: plan
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-gcp-atlas-oidc:
+    name: GCP and Atlas Keyless OIDC WIF
+    runs-on: ubuntu-latest
+    if: ${{ vars.ENABLE_WIF_DEPLOY == 'true' && (github.event_name == 'workflow_dispatch' || !github.event.pull_request.head.repo.fork) }}
+    permissions:
+      contents: read
+      id-token: write
+    environment: ${{ inputs.environment || 'dev' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Authenticate to GCP via Workload Identity Federation
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.11
+
+      - name: Initialize and plan GCP and Atlas roots
+        env:
+          TF_ACTION: ${{ inputs.action || 'plan' }}
+        run: |
+          set -euo pipefail
+          for dir in infra/gcp infra/atlas; do
+            tofu -chdir="${dir}" init -backend=false
+            tofu -chdir="${dir}" validate
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${TF_ACTION}" = "destroy" ]; then
+              tofu -chdir="${dir}" plan -destroy -input=false
+            else
+              tofu -chdir="${dir}" plan -input=false
+            fi
+            rm -rf "${dir}/.terraform"
+          done
+
+  deploy-aws-edge-oidc:
+    name: AWS Anycast and WORM Keyless OIDC WIF
+    runs-on: ubuntu-latest
+    if: ${{ vars.ENABLE_WIF_DEPLOY == 'true' && (github.event_name == 'workflow_dispatch' || !github.event.pull_request.head.repo.fork) }}
+    permissions:
+      contents: read
+      id-token: write
+    environment: ${{ inputs.environment || 'dev' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Assume AWS IAM role via OIDC
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_WIF_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.11
+
+      - name: Initialize and plan AWS edge root
+        env:
+          TF_ACTION: ${{ inputs.action || 'plan' }}
+        run: |
+          set -euo pipefail
+          tofu -chdir=infra/aws init -backend=false
+          tofu -chdir=infra/aws validate
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${TF_ACTION}" = "destroy" ]; then
+            tofu -chdir=infra/aws plan -destroy -input=false
+          else
+            tofu -chdir=infra/aws plan -input=false
+          fi
+          rm -rf infra/aws/.terraform

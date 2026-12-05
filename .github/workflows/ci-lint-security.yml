@@ -1,0 +1,159 @@
+name: CI Lint and Security Gates
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-and-cleanroom:
+    name: Clean-Room Scan and Python Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.11
+
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: app/mobile-delta-gw/go.mod
+          cache: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Run clean-room IP and secret scanner
+        run: python -X utf8 scripts/cleanroom_scan.py --root . --json
+
+      - name: Run lifecycle dry-run twin check
+        run: bash scripts/lifecycle.sh preview --env dev --dry-run --json
+
+      - name: Run full Python unittest discovery suite
+        run: python -X utf8 -m unittest discover -s tests -v
+
+  node-clients:
+    name: Web SPA and Desktop Client Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Run Web and Desktop client tests
+        run: |
+          set -euo pipefail
+          (cd app/clients/web && npm test)
+          (cd app/clients/desktop && npm test)
+
+  iac-validate:
+    name: OpenTofu Format, Validate, and TFLint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.11
+
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+
+      - name: Check OpenTofu formatting across infra
+        run: tofu fmt -check -recursive infra
+
+      - name: Validate and lint AWS, GCP, and Atlas roots
+        run: |
+          set -euo pipefail
+          for dir in infra/aws infra/gcp infra/atlas; do
+            tofu -chdir="${dir}" init -backend=false
+            tofu -chdir="${dir}" validate
+            tflint --chdir="${dir}"
+            rm -rf "${dir}/.terraform"
+          done
+
+      - name: Validate Kubernetes Kustomize manifests
+        run: |
+          set -euo pipefail
+          for kdir in k8s/nodepools k8s/observability k8s/policies; do
+            kubectl kustomize "${kdir}" >/dev/null
+          done
+
+  go-services:
+    name: Go Web and Mobile Gateway Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: app/mobile-delta-gw/go.mod
+          cache: false
+
+      - name: Run Go unit and race tests
+        run: |
+          set -euo pipefail
+          (cd app/mobile-delta-gw && go test -race ./...)
+          (cd app/web-ws-gw && go test -race ./...)
+
+  rust-services:
+    name: Rust Desktop and Risk Sequencer Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+
+      - name: Run Cargo tests with locked dependencies
+        run: |
+          set -euo pipefail
+          (cd app/desktop-grpc-gw && cargo test --locked)
+          (cd app/risk-fix-sequencer && cargo test --locked)
+          (cd app/clients/desktop/rust-core && cargo test --locked)
