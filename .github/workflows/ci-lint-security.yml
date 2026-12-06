@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  python-and-cleanroom:
-    name: Clean-Room Scan and Python Tests
+  python-and-hygiene:
+    name: Repository Hygiene and Python Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -48,14 +48,17 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Run clean-room IP and secret scanner
-        run: python -X utf8 scripts/cleanroom_scan.py --root . --json
+      - name: Run repository hygiene scanner
+        run: python -X utf8 scripts/check_repo_hygiene.py --root . --json
 
-      - name: Run lifecycle dry-run twin check
+      - name: Run lifecycle dry-run check
         run: bash scripts/lifecycle.sh preview --env dev --dry-run --json
 
       - name: Run full Python unittest discovery suite
         run: python -X utf8 -m unittest discover -s tests -v
+
+      - name: Run repository verification summary
+        run: python -X utf8 scripts/verify_repo.py --skip-unittest --quick --json
 
   node-clients:
     name: Web SPA and Desktop Client Tests

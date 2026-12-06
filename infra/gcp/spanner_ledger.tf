@@ -6,7 +6,7 @@ variable "spanner_project_id" {
 variable "spanner_environment" {
   description = "Deployment environment label (dev, staging, prod)."
   type        = string
-  default     = "prod"
+  default     = "dev"
 }
 
 variable "spanner_instance_name" {
@@ -28,9 +28,9 @@ variable "spanner_processing_units" {
 }
 
 variable "spanner_deletion_protection" {
-  description = "Protect Spanner instance and database against accidental destruction (true in prod)."
+  description = "Protect Spanner instance and database against accidental destruction (false for dev drill; set true in prod)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 resource "google_project_service" "spanner_api" {
@@ -49,7 +49,7 @@ resource "google_spanner_instance" "order_ledger" {
 
   labels = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-002"
+    component = "order-ledger"
     env       = var.spanner_environment
   }
 

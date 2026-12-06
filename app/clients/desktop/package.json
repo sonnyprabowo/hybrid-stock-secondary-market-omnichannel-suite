@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Clean-room Electron + Rust Desktop Terminal scaffold (COMP-013/009)",
+  "description": "Lightweight Electron and Rust desktop terminal UI, accessibility, and i18n contract template",
   "scripts": {
     "test": "node --test test/desktop_a11y.test.mjs"
   },

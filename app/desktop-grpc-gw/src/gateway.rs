@@ -4,7 +4,7 @@
 //! - ResumeFromSeq `(last_seen_seq, head]` replay with 0 missed fills across Anycast failover < 30s
 //! - Fail-closed 503 ERR_RISK_HALT when risk breaker trips
 //! - MongoDB PSC read-only workspace fallback without halting orders
-//! - Zero-byte UI layout enforcement (INV-07) on Spanner order paths
+//! - Zero-byte UI layout enforcement on Spanner order paths
 
 use std::collections::HashMap;
 use std::fmt;
@@ -161,7 +161,7 @@ impl DesktopGrpcGateway {
         if has_ui_layout_field {
             return Err(GatewayError::Wire(WireError::new(
                 ERR_UI_LAYOUT_FORBIDDEN,
-                "UI layout payload is forbidden on Spanner order paths (INV-07)",
+                "UI layout payload is forbidden on Spanner order paths",
             )));
         }
         intent.validate()?;

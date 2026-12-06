@@ -5,7 +5,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-012
+    component: observability
     workload-pool: system-auth
 data:
   dashboards.yaml: |
@@ -27,7 +27,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-012
+    component: observability
     workload-pool: system-auth
 data:
   omnichannel-slo.json: |

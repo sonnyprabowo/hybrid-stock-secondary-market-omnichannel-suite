@@ -351,7 +351,7 @@ class TestSignedUpdatesIaC(unittest.TestCase):
     def test_aws_root_coexistence_and_security_controls(self) -> None:
         content = SIGNED_UPDATES_TF.read_text(encoding="utf-8")
 
-        # Shared infra/aws root coexistence: must not collide with TASK-005 provider/terraform blocks
+        # Shared infra/aws root coexistence: must not collide with global_accelerator.tf provider/terraform blocks
         self.assertNotRegex(content, r"(?m)^\s*terraform\s*\{")
         self.assertNotRegex(content, r'(?m)^\s*provider\s+"aws"')
         self.assertNotRegex(content, r'variable\s+"aws_primary_region"')
@@ -371,7 +371,7 @@ class TestSignedUpdatesIaC(unittest.TestCase):
         self.assertIn("strict_transport_security", content)
         self.assertIn("content_type_options", content)
         self.assertRegex(content, r'app\s*=\s*"hybrid-stock-omnichannel-suite"')
-        self.assertRegex(content, r'component\s*=\s*"comp-009"')
+        self.assertRegex(content, r'component\s*=\s*"signed-updates"')
 
         # S3 primary + failover CRR + KMS + public access block + lifecycle (180d installers/, preserve manifests/)
         self.assertIn("provider = aws.failover", content)
@@ -460,7 +460,7 @@ class TestSignedUpdaterVerifier(unittest.TestCase):
             },
             self.private_key,
         )
-        # PR-42: deprecated prior release retains valid signature metadata for rollback verification
+        # Deprecated prior release retains valid signature metadata for rollback verification
         deprecated_manifest = sign_manifest(
             {
                 "schema_version": "1.0.0",

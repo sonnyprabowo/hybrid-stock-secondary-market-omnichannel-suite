@@ -1,4 +1,4 @@
-"""Live WSL Go + HTTP/RFC6455 integration tests for app/web-ws-gw (TASK-012)."""
+"""Live WSL Go + HTTP/RFC6455 integration tests for app/web-ws-gw."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def find_free_port() -> int:
 
 
 class TestWebWsGateway(unittest.TestCase):
-    """3+2+1 verification suite for Go Web WSS & Idempotent REST Gateway."""
+    """Verification suite for Go Web WSS & Idempotent REST Gateway."""
 
     def test_01_pure_stdlib_gomod_and_required_files(self) -> None:
         required = [
@@ -174,7 +174,7 @@ class TestWebWsGateway(unittest.TestCase):
             self.assertEqual(r3.status, 409)
             self.assertIn("ERR_IDEMPOTENCY_CONFLICT", raw3)
 
-            # INV-07 UI layout injection -> 400 ERR_LEDGER_LAYOUT_FORBIDDEN
+            # UI layout injection -> 400 ERR_LEDGER_LAYOUT_FORBIDDEN
             layout_headers = dict(headers)
             layout_headers["Idempotency-Key"] = "live-idem-layout-001"
             layout_body = json.dumps(

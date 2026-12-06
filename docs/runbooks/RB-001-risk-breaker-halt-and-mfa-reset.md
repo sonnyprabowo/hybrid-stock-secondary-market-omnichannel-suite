@@ -2,8 +2,6 @@
 
 - **Owner**: Risk/Platform Operator (`omnichannelRiskOperatorRole`)
 - **Severity**: P0 (Trading Halt / Fail-Closed Safety)
-- **Components**: `COMP-006`, `COMP-010`, `COMP-011`
-- **Requirements**: `REQ-009`, `REQ-011`
 
 ## Trigger Conditions
 

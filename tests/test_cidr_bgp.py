@@ -1,4 +1,4 @@
-"""Tests for COMP-008: AWS Global Accelerator, TGW VPN, GCP NCC, CIDR disjointness, and BGP/BFD."""
+"""Tests for AWS Global Accelerator, TGW VPN, GCP NCC, CIDR disjointness, and BGP/BFD."""
 
 from __future__ import annotations
 
@@ -167,7 +167,7 @@ class TestCidrBgpAndAnycast(unittest.TestCase):
         tgw_text = TGW_VPN_TF.read_text(encoding="utf-8")
         ncc_text = NCC_NETWORK_TF.read_text(encoding="utf-8")
 
-        # No terraform {} block in any of the 3 files (owned by TASK-015)
+        # No terraform {} block in any of the 3 files (owned by versions.tf)
         for path, text in (
             (GLOBAL_ACCEL_TF, ga_text),
             (TGW_VPN_TF, tgw_text),
@@ -175,7 +175,7 @@ class TestCidrBgpAndAnycast(unittest.TestCase):
         ):
             self.assertNotRegex(text, r"(?m)^\s*terraform\s*\{", f"{path.name} must not declare terraform {{}}")
             self.assertIn('app       = "hybrid-stock-omnichannel-suite"', re.sub(r"\s*=\s*", "       = ", text))
-            self.assertIn('component = "comp-008"', re.sub(r"\s*=\s*", " = ", text))
+            self.assertIn('component = "edge-network"', re.sub(r"\s*=\s*", " = ", text))
 
         # AWS provider ownership: ONLY global_accelerator.tf declares provider "aws"
         self.assertRegex(ga_text, r'provider\s+"aws"\s*\{')

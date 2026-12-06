@@ -373,7 +373,7 @@ func TestEdge_BoundedQueueOverflowShedding429(t *testing.T) {
 	}
 }
 
-// Adversarial 1: Missing/invalid Bearer auth (401), non-synthetic ticker (400), and INV-07 UI layout injection (400 ERR_LEDGER_LAYOUT_FORBIDDEN).
+// Adversarial 1: Missing/invalid Bearer auth (401), non-synthetic ticker (400), and UI layout injection (400 ERR_LEDGER_LAYOUT_FORBIDDEN).
 func TestAdversarial_AuthTickerAndLayoutInjection(t *testing.T) {
 	gw := NewGateway(Config{})
 	srv := httptest.NewServer(gw.Handler())
@@ -404,7 +404,7 @@ func TestAdversarial_AuthTickerAndLayoutInjection(t *testing.T) {
 		t.Fatalf("expected 400 Bad Request for non-synthetic ticker, got %d", respBadTicker.StatusCode)
 	}
 
-	// INV-07 UI layout injection -> 400 ERR_LEDGER_LAYOUT_FORBIDDEN
+	// UI layout injection -> 400 ERR_LEDGER_LAYOUT_FORBIDDEN
 	layoutPayload := []byte(`{"schema_version":"1.0.0","symbol":"ACME","side":"BUY","quantity":10,"limit_price_micros":1000000,"workspace_layout":{"panels":2}}`)
 	reqLayout := newOrderReq(t, srv.URL, "Bearer test-oidc-jwt-token-005", "idem-adv-003", layoutPayload)
 	respLayout, err := http.DefaultClient.Do(reqLayout)

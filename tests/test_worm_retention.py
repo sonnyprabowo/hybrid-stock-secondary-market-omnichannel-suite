@@ -1,4 +1,4 @@
-"""Verification tests for COMP-011 7-year WORM vault, 30-day session TTL, and 90-day BigQuery replay."""
+"""Verification tests for 7-year WORM vault, 30-day session TTL, and 90-day BigQuery replay."""
 
 from __future__ import annotations
 
@@ -119,7 +119,7 @@ def simulate_bq_hot_window_expired(ingested_at_ms: int, now_ms: int, expiration_
 
 
 class TestWormRetention(unittest.TestCase):
-    """Paired TDD verification suite for TASK-007 (COMP-011)."""
+    """Verification suite for 7-year WORM vault and BigQuery hot replay."""
 
     def test_required_files_exist_utf8_lf(self) -> None:
         for path in (WORM_TF, BQ_TF):
@@ -286,7 +286,7 @@ class TestWormRetention(unittest.TestCase):
 
         # Mandatory resource tags
         self.assertIn('app       = "hybrid-stock-omnichannel-suite"', text)
-        self.assertIn('component = "comp-011"', text)
+        self.assertIn('component = "worm-audit"', text)
 
     def test_gcp_bigquery_replay_and_root_coexistence(self) -> None:
         text = BQ_TF.read_text(encoding="utf-8")
@@ -318,7 +318,7 @@ class TestWormRetention(unittest.TestCase):
         self.assertEqual(
             find_forbidden_ui_tokens(text),
             [],
-            "INV-07 violation: UI/workspace/layout tokens found in BigQuery replay IaC",
+            "UI/workspace/layout tokens found in BigQuery replay IaC",
         )
 
         # Dedicated service accounts & least-privilege dataset IAM bindings

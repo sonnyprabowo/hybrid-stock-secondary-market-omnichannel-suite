@@ -5,7 +5,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-012
+    component: observability
     workload-pool: system-auth
 automountServiceAccountToken: false
 ---
@@ -16,7 +16,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-012
+    component: observability
     workload-pool: system-auth
     app.kubernetes.io/name: prometheus
   annotations:
@@ -32,7 +32,7 @@ spec:
     metadata:
       labels:
         app: hybrid-stock-omnichannel-suite
-        component: comp-012
+        component: observability
         app.kubernetes.io/name: prometheus
         workload-pool: system-auth
       annotations:
@@ -134,7 +134,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-012
+    component: observability
     workload-pool: system-auth
   annotations:
     observability.omnichannel.example.com/private-dns: "prometheus.internal.example.com -> prometheus.system-auth.svc.cluster.local"

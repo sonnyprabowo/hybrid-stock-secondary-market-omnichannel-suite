@@ -1,4 +1,4 @@
-"""E2E and unit verification tests for the Go Mobile Delta-WS & ResumeFromSeq Gateway (TASK-011)."""
+"""E2E and unit verification tests for the Go Mobile Delta-WS & ResumeFromSeq Gateway."""
 
 from __future__ import annotations
 

@@ -5,7 +5,7 @@ metadata:
   namespace: ws-web
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
 spec:
   podSelector:
     matchLabels:
@@ -62,7 +62,7 @@ metadata:
   namespace: grpc-desktop
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
 spec:
   podSelector:
     matchLabels:
@@ -123,7 +123,7 @@ metadata:
   namespace: mobile-delta
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
 spec:
   podSelector:
     matchLabels:
@@ -174,7 +174,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
 spec:
   podSelector:
     matchLabels:

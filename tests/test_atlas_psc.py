@@ -46,7 +46,7 @@ def _to_wsl_path(win_path: pathlib.Path) -> str:
 
 
 class TestAtlasPscModule(unittest.TestCase):
-    """DOD-04 / TEST-004 verification for MongoDB Atlas + GCP PSC module."""
+    """Verification tests for MongoDB Atlas + GCP PSC module."""
 
     def test_required_files_exist_with_utf8_lf(self) -> None:
         self.assertTrue(ATLAS_DIR.is_dir(), f"Missing directory: {ATLAS_DIR}")

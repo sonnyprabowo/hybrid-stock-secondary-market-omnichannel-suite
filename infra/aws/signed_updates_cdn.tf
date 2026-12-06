@@ -1,6 +1,6 @@
-# COMP-009: Signed Desktop Auto-Updater CloudFront + OAC + S3 CRR (updates.example.com)
+# Signed Desktop Auto-Updater CloudFront + OAC + S3 CRR (updates.example.com)
 # Shared infra/aws root coexistence: provider "aws", provider "aws.failover", and terraform {}
-# are owned by global_accelerator.tf (TASK-005).
+# are owned by global_accelerator.tf.
 
 variable "updater_environment" {
   description = "Deployment environment identifier for Desktop auto-updater resources."
@@ -33,7 +33,7 @@ variable "updater_failover_region" {
 }
 
 variable "updater_noncurrent_expire_days" {
-  description = "Days before non-current installer blobs under installers/ expire (PR-42)."
+  description = "Days before non-current installer blobs under installers/ expire."
   type        = number
   default     = 180
 
@@ -52,7 +52,7 @@ variable "updater_bucket_prefix" {
 locals {
   updater_common_tags = {
     app         = "hybrid-stock-omnichannel-suite"
-    component   = "comp-009"
+    component   = "signed-updates"
     environment = var.updater_environment
   }
 }
@@ -106,7 +106,7 @@ resource "aws_s3_bucket_public_access_block" "updates_primary" {
   restrict_public_buckets = true
 }
 
-# PR-42: Retire non-current installer blobs under installers/ after 180 days while
+# Retire non-current installer blobs under installers/ after 180 days while
 # preserving signed manifest hashes under manifests/ for rollback verification.
 resource "aws_s3_bucket_lifecycle_configuration" "updates_primary" {
   depends_on = [aws_s3_bucket_versioning.updates_primary]
@@ -326,7 +326,7 @@ resource "aws_cloudfront_response_headers_policy" "updates_security_headers" {
 resource "aws_cloudfront_distribution" "updates_cdn" {
   enabled             = true
   is_ipv6_enabled     = true
-  comment             = "Signed Desktop Auto-Updater CDN (COMP-009)"
+  comment             = "Signed Desktop Auto-Updater CDN"
   default_root_object = "manifests/latest.json"
   aliases             = [var.updater_domain_name]
   web_acl_id          = var.updater_waf_web_acl_arn

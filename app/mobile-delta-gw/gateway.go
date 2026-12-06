@@ -228,7 +228,7 @@ func (g *Gateway) PublishFill(ctx context.Context, accountID string, ev FillEven
 
 	if g.cfg.FCMPusher != nil {
 		if err := g.cfg.FCMPusher.PushFill(ctx, accountID, ev); err != nil {
-			// Per PR-32 / DEC-S2-02: FCM 503 degrades gracefully to in-band delta-WS replay.
+			// FCM 503 degrades gracefully to in-band delta-WS replay.
 			g.fcmDegrad.Store(true)
 			g.fcmDegradTot.Add(1)
 		}

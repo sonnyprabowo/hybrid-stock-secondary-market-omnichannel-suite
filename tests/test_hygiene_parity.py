@@ -12,7 +12,7 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 PS1_SCRIPT = SCRIPTS_DIR / "lifecycle.ps1"
 SH_SCRIPT = SCRIPTS_DIR / "lifecycle.sh"
 LIB_SH = SCRIPTS_DIR / "lib.sh"
-SCANNER_SCRIPT = SCRIPTS_DIR / "cleanroom_scan.py"
+SCANNER_SCRIPT = SCRIPTS_DIR / "check_repo_hygiene.py"
 
 PS_EXE = shutil.which("pwsh") or (shutil.which("powershell.exe") if os.name == "nt" else None)
 WSL_EXE = shutil.which("wsl")
@@ -26,17 +26,17 @@ def _to_wsl_path(win_path: Path) -> str:
     return f"/mnt/{drive}{rest}"
 
 
-def _run_ps1(args: list[str]) -> subprocess.CompletedProcess:
+def _run_ps1(args: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     cmd = [PS_EXE, "-NoProfile", "-File", str(PS1_SCRIPT), *args]
-    return subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=30)
+    return subprocess.run(cmd, cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=30)
 
 
-def _run_sh(args: list[str]) -> subprocess.CompletedProcess:
+def _run_sh(args: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     if WSL_EXE:
         cmd = [WSL_EXE, "bash", _to_wsl_path(SH_SCRIPT), *args]
     else:
         cmd = [BASH_EXE, str(SH_SCRIPT), *args]
-    return subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=30)
+    return subprocess.run(cmd, cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=30)
 
 
 class TestHygieneAndParity(unittest.TestCase):
@@ -53,7 +53,7 @@ class TestHygieneAndParity(unittest.TestCase):
         for forbidden in ("LICENSE.txt", "LICENSE_CHOICE.md", "LICENSE.md"):
             self.assertFalse((REPO_ROOT / forbidden).exists(), f"Duplicate license {forbidden} forbidden")
 
-    def test_gitattributes_policy_a3(self) -> None:
+    def test_gitattributes_line_endings_and_linguist(self) -> None:
         ga_path = REPO_ROOT / ".gitattributes"
         self.assertTrue(ga_path.is_file(), ".gitattributes must exist")
         raw = ga_path.read_bytes()
@@ -130,6 +130,20 @@ class TestHygieneAndParity(unittest.TestCase):
 
     @unittest.skipUnless(PS_EXE is not None, "PowerShell executable not available")
     @unittest.skipUnless(WSL_EXE is not None or BASH_EXE is not None, "Bash/WSL not available")
+    def test_lifecycle_fail_closed_without_dry_run(self) -> None:
+        safe_env = {k: v for k, v in os.environ.items() if k != "ENABLE_LIVE_INFRA"}
+        for verb in ("preview", "create", "destroy"):
+            with self.subTest(verb=verb):
+                args = [verb, "--env", "dev", "--json"]
+                ps_res = _run_ps1(args, env=safe_env)
+                sh_res = _run_sh(args, env=safe_env)
+                self.assertNotEqual(ps_res.returncode, 0, f"ps1 must fail closed without --dry-run: {ps_res.stdout}")
+                self.assertNotEqual(sh_res.returncode, 0, f"sh must fail closed without --dry-run: {sh_res.stdout}")
+                self.assertIn("ENABLE_LIVE_INFRA=1", ps_res.stderr)
+                self.assertIn("ENABLE_LIVE_INFRA=1", sh_res.stderr)
+
+    @unittest.skipUnless(PS_EXE is not None, "PowerShell executable not available")
+    @unittest.skipUnless(WSL_EXE is not None or BASH_EXE is not None, "Bash/WSL not available")
     def test_lifecycle_parity_invalid_inputs(self) -> None:
         self.assertTrue(PS1_SCRIPT.is_file(), "lifecycle.ps1 missing")
         self.assertTrue(SH_SCRIPT.is_file(), "lifecycle.sh missing")
@@ -145,8 +159,8 @@ class TestHygieneAndParity(unittest.TestCase):
                 self.assertEqual(ps_res.returncode, 2, f"ps1 expected exit 2, got {ps_res.returncode}")
                 self.assertEqual(sh_res.returncode, 2, f"sh expected exit 2, got {sh_res.returncode}")
 
-    def test_cleanroom_scan_clean_temp_dir(self) -> None:
-        self.assertTrue(SCANNER_SCRIPT.is_file(), "scripts/cleanroom_scan.py must exist")
+    def test_repo_hygiene_clean_temp_dir(self) -> None:
+        self.assertTrue(SCANNER_SCRIPT.is_file(), "scripts/check_repo_hygiene.py must exist")
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             (tmp_path / "app.py").write_text(
@@ -163,18 +177,18 @@ class TestHygieneAndParity(unittest.TestCase):
             data = json.loads(res.stdout)
             self.assertEqual(data["findings_count"], 0)
 
-    def test_cleanroom_scan_poisoned_temp_dirs(self) -> None:
-        self.assertTrue(SCANNER_SCRIPT.is_file(), "scripts/cleanroom_scan.py must exist")
+    def test_repo_hygiene_poisoned_temp_dirs(self) -> None:
+        self.assertTrue(SCANNER_SCRIPT.is_file(), "scripts/check_repo_hygiene.py must exist")
         fake_aws = "AK" + "IA1234567890ABCDEF12"
         fake_ticker = "AA" + "PL"
         fake_win_path = "C:\\Use" + "rs\\alice\\workspace"
+        fake_domain = "ht" + "tps://disallowed-vendor.invalid/v1"
 
         cases = [
-            ("fixture.json", f'{{"symbol": "{fake_ticker}"}}\n', "CR-TICKER", None),
-            ("creds.env.sample", f"AWS_ACCESS_KEY_ID={fake_aws}\n", "CR-SECRET", fake_aws),
-            ("notes.txt", f"path={fake_win_path}\n", "CR-PATH", None),
-            (".github/dependabot.yml", "version: 2\n", "CR-POLICY-A2", None),
-            (".specify/plan.md", "# spec\n", "CR-POLICY-A2", None),
+            ("fixture.json", f'{{"symbol": "{fake_ticker}"}}\n', "HYG-TICKER", None),
+            ("creds.env.sample", f"AWS_ACCESS_KEY_ID={fake_aws}\n", "HYG-SECRET", fake_aws),
+            ("notes.txt", f"path={fake_win_path}\n", "HYG-PATH", None),
+            ("config.txt", f"endpoint={fake_domain}\n", "HYG-DOMAIN", None),
         ]
         for rel_path, content, expected_rule, redacted_secret in cases:
             with self.subTest(rel_path=rel_path, expected_rule=expected_rule):
@@ -196,8 +210,8 @@ class TestHygieneAndParity(unittest.TestCase):
                     rules = {f["rule_id"] for f in data["findings"]}
                     self.assertIn(expected_rule, rules)
 
-    def test_cleanroom_scan_a11y_screen_reader_vs_ticker(self) -> None:
-        self.assertTrue(SCANNER_SCRIPT.is_file(), "scripts/cleanroom_scan.py must exist")
+    def test_repo_hygiene_a11y_screen_reader_vs_ticker(self) -> None:
+        self.assertTrue(SCANNER_SCRIPT.is_file(), "scripts/check_repo_hygiene.py must exist")
         sr_name = "NV" + "DA"
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -225,17 +239,17 @@ class TestHygieneAndParity(unittest.TestCase):
             )
             self.assertEqual(res_fail.returncode, 1, "Trading ticker fixture must still fail")
             data = json.loads(res_fail.stdout)
-            self.assertIn("CR-TICKER", {f["rule_id"] for f in data["findings"]})
+            self.assertIn("HYG-TICKER", {f["rule_id"] for f in data["findings"]})
 
-    def test_cleanroom_scan_live_repo_root(self) -> None:
-        self.assertTrue(SCANNER_SCRIPT.is_file(), "scripts/cleanroom_scan.py must exist")
+    def test_repo_hygiene_live_repo_root(self) -> None:
+        self.assertTrue(SCANNER_SCRIPT.is_file(), "scripts/check_repo_hygiene.py must exist")
         res = subprocess.run(
             [sys.executable, "-X", "utf8", str(SCANNER_SCRIPT), "--root", str(REPO_ROOT), "--json"],
             capture_output=True,
             text=True,
             timeout=30,
         )
-        self.assertEqual(res.returncode, 0, f"Live repo failed cleanroom scan: {res.stdout}")
+        self.assertEqual(res.returncode, 0, f"Live repo failed hygiene scan: {res.stdout}")
         data = json.loads(res.stdout)
         self.assertEqual(data["findings_count"], 0)
 

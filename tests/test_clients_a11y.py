@@ -100,9 +100,9 @@ class TestOmnichannelClientsA11yAndI18n(unittest.TestCase):
         self.assertEqual(missing, [], f"Missing client scaffold files: {missing}")
 
         py_files = [p.relative_to(REPO_ROOT).as_posix() for p in CLIENTS_ROOT.rglob("*.py")]
-        self.assertEqual(py_files, [], f"GR-48/CI-21 violation: .py files under app/clients: {py_files}")
+        self.assertEqual(py_files, [], f"Unexpected .py files under app/clients: {py_files}")
 
-    def test_02_cleanroom_offline_lockfiles_and_urls(self) -> None:
+    def test_02_offline_lockfiles_and_urls(self) -> None:
         for pkg_dir in ("app/clients/web", "app/clients/desktop"):
             pkg = json.loads((REPO_ROOT / pkg_dir / "package.json").read_text(encoding="utf-8"))
             lock = json.loads((REPO_ROOT / pkg_dir / "package-lock.json").read_text(encoding="utf-8"))

@@ -4,7 +4,7 @@ metadata:
   name: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
     workload-pool: system-auth
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
@@ -64,7 +64,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
     workload-pool: system-auth
 spec:
   replicas: 2
@@ -76,7 +76,7 @@ spec:
     metadata:
       labels:
         app: hybrid-stock-omnichannel-suite
-        component: comp-006
+        component: gke-platform
         workload-pool: system-auth
     spec:
       serviceAccountName: system-auth-sa
@@ -101,7 +101,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: system-auth-gw
-          image: registry.example.com/omnichannel/system-auth-gw@sha256:4444444444444444444444444444444444444444444444444444444444444444
+          # system-auth runs the platform App-Check/OIDC auth policy proxy image built by release CI.
+          # Release CI pins immutable @sha256 digest via kustomize edit set image
+          image: registry.example.com/omnichannel/system-auth-gw:v1.0.0
           ports:
             - name: auth-tls
               containerPort: 8443

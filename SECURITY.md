@@ -16,7 +16,7 @@ Fixes land on `main` first and are included in subsequent tags.
 
 Please do not open a public issue, pull request, or public discussion for a security vulnerability.
 
-Send a private report to **security@trade.example.com** with:
+Report vulnerabilities privately through **GitHub Private Vulnerability Reporting** on the repository Security tab, or send an encrypted or private report to **security@trade.example.com** with:
 
 - Affected file path, line range, or infrastructure resource
 - Impact and what an unauthenticated or authenticated attacker gains
@@ -60,6 +60,6 @@ Good-faith security research that follows this policy, avoids privacy violations
 ## Built-In Safeguards
 
 - **Keyless CI/CD**: GitHub Actions workflows run with `contents: read` at top level, pin third-party actions to 40-character commit SHAs, set `persist-credentials: false`, and gate deploy jobs on `ENABLE_WIF_DEPLOY` plus fork protection.
-- **Clean-room & parity checks**: `scripts/cleanroom_scan.py` and the `tests/` suite block committed state files, secrets, real tickers, local filesystem paths, and permission regressions.
+- **Repository hygiene & parity checks**: `scripts/check_repo_hygiene.py` and the `tests/` suite block committed state files, secrets, real tickers, local filesystem paths, and permission regressions.
 - **Fail-closed gateways & immutable audit**: Risk circuit breakers fail closed (`503`) and require `RISK_PLATFORM_OPERATOR` plus FIDO2/MFA for reset, Mobile routes enforce Firebase App Check (`401`), and WORM audit records enforce 84-month `COMPLIANCE` retention.
 - **License**: Distributed under the Apache License, Version 2.0 ([LICENSE](LICENSE)).

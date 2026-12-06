@@ -1,4 +1,4 @@
-# COMP-011: BigQuery US Multi-Region 90-Day (7776000000 ms) Hot Tick & Audit Replay IaC.
+# BigQuery US Multi-Region 90-Day (7776000000 ms) Hot Tick & Audit Replay IaC.
 # Shared GCP root provider blocks live in versions.tf / spanner_ledger.tf coexistence rules.
 
 variable "bq_project_id" {
@@ -19,7 +19,7 @@ variable "bq_hot_retention_days" {
 
   validation {
     condition     = var.bq_hot_retention_days >= 1 && var.bq_hot_retention_days <= 90
-    error_message = "BigQuery hot replay retention must be between 1 and 90 days (7776000000 ms) per INV-01."
+    error_message = "BigQuery hot replay retention must be between 1 and 90 days (7776000000 ms)."
   }
 }
 
@@ -47,7 +47,7 @@ resource "google_bigquery_dataset" "hot_replay" {
 
   labels = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-011"
+    component = "worm-audit"
     env       = var.bq_environment
   }
 
@@ -128,7 +128,7 @@ resource "google_bigquery_table" "order_events_hot" {
 
   labels = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-011"
+    component = "worm-audit"
     env       = var.bq_environment
   }
 }
@@ -192,7 +192,7 @@ resource "google_bigquery_table" "execution_fills_hot" {
 
   labels = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-011"
+    component = "worm-audit"
     env       = var.bq_environment
   }
 }
@@ -256,7 +256,7 @@ resource "google_bigquery_table" "risk_breaker_audit_hot" {
 
   labels = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-011"
+    component = "worm-audit"
     env       = var.bq_environment
   }
 }

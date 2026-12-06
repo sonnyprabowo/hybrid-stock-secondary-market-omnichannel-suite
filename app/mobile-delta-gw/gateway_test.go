@@ -408,7 +408,7 @@ func TestAdversarial_AppCheck401ErrAttestFail(t *testing.T) {
 	}
 }
 
-// Regression (W2-002): Oversized RFC 6455 frame header (> 64 KiB) rejected before allocation
+// Regression: Oversized RFC 6455 frame header (> 64 KiB) rejected before allocation
 func TestAdversarial_OversizedWSFrameRejectedPreAlloc(t *testing.T) {
 	var frameBuf bytes.Buffer
 	// FIN=1, opcode=0x1 (text), MASK=0, len=127 (64-bit extended length)

@@ -2,8 +2,6 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-03
-- **Components**: `COMP-003`, `COMP-007`, `COMP-010`
-- **Requirements**: `REQ-003`, `REQ-004`, `REQ-005`
 
 ## Context
 

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	// MaxRESTPayloadBytes is the 64 KiB inbound REST body cap (PR-30).
+	// MaxRESTPayloadBytes is the 64 KiB inbound REST body cap.
 	MaxRESTPayloadBytes = 65536
 
 	// DefaultMaxQueue is the bounded pool queue capacity (10,000).

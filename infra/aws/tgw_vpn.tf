@@ -25,7 +25,7 @@ variable "aws_tgw_gcp_peer_ip" {
 locals {
   aws_tgw_common_tags = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-008"
+    component = "edge-network"
     env       = var.aws_tgw_environment
   }
 }

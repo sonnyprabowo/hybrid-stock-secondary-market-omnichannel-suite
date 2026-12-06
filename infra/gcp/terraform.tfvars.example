@@ -54,7 +54,8 @@ ncc_onprem_peer_ip_a  = "203.0.113.1"
 ncc_onprem_peer_ip_b  = "203.0.113.2"
 ncc_vpn_shared_secret = "replace-via-secret-manager-before-apply"
 
-# Cloud Spanner Order Ledger
+# Cloud Spanner Order Ledger (dev drill defaults <= $50/mo; for prod set:
+# spanner_environment = "prod", spanner_processing_units = 4000, spanner_deletion_protection = true)
 spanner_project_id          = "example-omnichannel-dev"
 spanner_environment         = "dev"
 spanner_instance_name       = "omnichannel-order-ledger"

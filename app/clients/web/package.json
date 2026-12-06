@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Clean-room Web SPA scaffold for trade.example.com (COMP-013)",
+  "description": "Lightweight Web SPA UI, accessibility, and i18n contract template for trade.example.com",
   "scripts": {
     "test": "node --test test/a11y_i18n.test.mjs"
   },

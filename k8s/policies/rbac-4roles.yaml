@@ -12,7 +12,7 @@ metadata:
   namespace: ws-web
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
 rules:
   - apiGroups: [""]
     resources: ["configmaps"]
@@ -47,7 +47,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
 rules:
   - apiGroups: [""]
     resources: ["events", "configmaps"]
@@ -81,7 +81,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
 rules:
   - apiGroups: [""]
     resources: ["configmaps", "pods"]
@@ -118,7 +118,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
 rules:
   - apiGroups: ["apps"]
     resources: ["deployments"]

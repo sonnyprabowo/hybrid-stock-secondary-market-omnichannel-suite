@@ -2,8 +2,6 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-03
-- **Components**: `COMP-001`, `COMP-002`, `COMP-003`, `COMP-004`, `COMP-005`
-- **Requirements**: `REQ-001`, `REQ-002`, `REQ-003`, `REQ-005`
 
 ## Context
 
@@ -34,7 +32,7 @@ flowchart TD
   end
 
   subgraph edge_tier ["Edge & GKE Isolated Pools"]
-    E1["AWS Global Accelerator + Envoy"]
+    EDGE1["AWS Global Accelerator + Envoy"]
     P2["GKE Pool 2 (grpc-desktop, 1 MiB / 10k cap)"]
     P3["GKE Pool 3 (mobile-delta + FCM)"]
     P1["GKE Pool 1 (ws-web, 64 KiB REST)"]
@@ -45,8 +43,8 @@ flowchart TD
     R1["On-Premises FIX 4.4 Risk Sequencer"]
   end
 
-  D1 --> |"TCP 443 Anycast"| E1
-  E1 --> |"HTTP/2 gRPC"| P2
+  D1 --> |"TCP 443 Anycast"| EDGE1
+  EDGE1 --> |"HTTP/2 gRPC"| P2
   M1 --> |"BookDelta + ResumeFromSeq"| P3
   W1 --> |"WSS + Idempotency-Key"| P1
   P2 --> |"Canonical OrderIntent"| R1
@@ -64,7 +62,7 @@ flowchart TD
 ## Consequences
 
 - `app/proto/trading/v1/trading.proto` acts as the single source of truth for `OrderIntent`, `ExecutionFill`, `BookDelta`, and `ResumeFromSeq` with additive `schema_version` compatibility.
-- Pool-level isolation keeps Desktop delta serialization overhead under `5%` even during Mobile reconnect storms (`FV-003`).
+- Pool-level isolation keeps Desktop delta serialization overhead under `5%` even during Mobile reconnect storms.
 
 ## Verification CLI Twins
 

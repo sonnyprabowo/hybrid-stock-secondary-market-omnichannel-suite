@@ -4,7 +4,7 @@ metadata:
   name: ws-web
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
     workload-pool: ws-web
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
@@ -64,7 +64,7 @@ metadata:
   namespace: ws-web
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-005
+    component: web-ws-gw
     workload-pool: ws-web
 spec:
   replicas: 2
@@ -76,7 +76,7 @@ spec:
     metadata:
       labels:
         app: hybrid-stock-omnichannel-suite
-        component: comp-005
+        component: web-ws-gw
         workload-pool: ws-web
     spec:
       serviceAccountName: ws-web-sa
@@ -101,7 +101,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web-ws-gw
-          image: registry.example.com/omnichannel/web-ws-gw@sha256:1111111111111111111111111111111111111111111111111111111111111111
+          # Release CI pins immutable @sha256 digest via kustomize edit set image
+          image: registry.example.com/omnichannel/web-ws-gw:v1.0.0
           ports:
             - name: wss
               containerPort: 8080

@@ -185,7 +185,7 @@ resource "google_container_cluster" "omnichannel" {
 
   resource_labels = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-006"
+    component = "gke-platform"
     env       = var.gke_environment
   }
 
@@ -218,7 +218,7 @@ resource "google_container_node_pool" "ws_web" {
 
     labels = {
       app             = "hybrid-stock-omnichannel-suite"
-      component       = "comp-006"
+      component       = "gke-platform"
       "workload-pool" = "ws-web"
     }
 
@@ -265,7 +265,7 @@ resource "google_container_node_pool" "grpc_desktop" {
 
     labels = {
       app             = "hybrid-stock-omnichannel-suite"
-      component       = "comp-006"
+      component       = "gke-platform"
       "workload-pool" = "grpc-desktop"
     }
 
@@ -312,7 +312,7 @@ resource "google_container_node_pool" "mobile_delta" {
 
     labels = {
       app             = "hybrid-stock-omnichannel-suite"
-      component       = "comp-006"
+      component       = "gke-platform"
       "workload-pool" = "mobile-delta"
     }
 
@@ -359,7 +359,7 @@ resource "google_container_node_pool" "system_auth" {
 
     labels = {
       app             = "hybrid-stock-omnichannel-suite"
-      component       = "comp-006"
+      component       = "gke-platform"
       "workload-pool" = "system-auth"
     }
 

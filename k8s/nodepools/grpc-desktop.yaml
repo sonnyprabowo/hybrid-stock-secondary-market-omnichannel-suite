@@ -4,7 +4,7 @@ metadata:
   name: grpc-desktop
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-006
+    component: gke-platform
     workload-pool: grpc-desktop
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
@@ -64,7 +64,7 @@ metadata:
   namespace: grpc-desktop
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-003
+    component: desktop-grpc-gw
     workload-pool: grpc-desktop
 spec:
   replicas: 2
@@ -76,7 +76,7 @@ spec:
     metadata:
       labels:
         app: hybrid-stock-omnichannel-suite
-        component: comp-003
+        component: desktop-grpc-gw
         workload-pool: grpc-desktop
     spec:
       serviceAccountName: grpc-desktop-sa
@@ -101,7 +101,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: desktop-grpc-gw
-          image: registry.example.com/omnichannel/desktop-grpc-gw@sha256:2222222222222222222222222222222222222222222222222222222222222222
+          # Release CI pins immutable @sha256 digest via kustomize edit set image
+          image: registry.example.com/omnichannel/desktop-grpc-gw:v1.0.0
           ports:
             - name: grpc
               containerPort: 9090

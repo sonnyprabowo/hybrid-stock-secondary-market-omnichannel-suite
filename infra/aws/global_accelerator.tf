@@ -46,7 +46,7 @@ provider "aws" {
   default_tags {
     tags = {
       app       = "hybrid-stock-omnichannel-suite"
-      component = "comp-008"
+      component = "edge-network"
       env       = var.aws_ga_environment
     }
   }
@@ -59,7 +59,7 @@ provider "aws" {
   default_tags {
     tags = {
       app       = "hybrid-stock-omnichannel-suite"
-      component = "comp-008"
+      component = "edge-network"
       env       = var.aws_ga_environment
     }
   }
@@ -68,7 +68,7 @@ provider "aws" {
 locals {
   aws_ga_common_tags = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-008"
+    component = "edge-network"
     env       = var.aws_ga_environment
   }
 }

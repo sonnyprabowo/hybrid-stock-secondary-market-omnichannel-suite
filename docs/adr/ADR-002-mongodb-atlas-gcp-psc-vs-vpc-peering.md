@@ -2,8 +2,6 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-03
-- **Components**: `COMP-006`, `COMP-011`
-- **Requirements**: `REQ-015`, `REQ-016`
 
 ## Context
 
@@ -43,7 +41,7 @@ flowchart TD
 | Option | Summary | Trade-off | Outcome |
 |---|---|---|---|
 | **Option A (Chosen)** | GCP Private Service Connect (`10.16.200.0/24`) | Requires `compute.googleapis.com` forwarding rule and Atlas PrivateLink endpoint | **Accepted** — eliminates CIDR overlap and GCP non-transitive VPC peering limitations |
-| **Option B** | Atlas VPC Network Peering (`mongodbatlas_network_peering`) | Simpler initial setup on single VPCs | Rejected — non-transitive peering blocks hybrid topologies and increases RFC 1918 CIDR collision risk (`FV-001`) |
+| **Option B** | Atlas VPC Network Peering (`mongodbatlas_network_peering`) | Simpler initial setup on single VPCs | Rejected — non-transitive peering blocks hybrid topologies and increases RFC 1918 CIDR collision risk |
 | **Option C** | Public IP Access List (`0.0.0.0/0` or NAT egress) | Zero private-link setup | Rejected — violates private-plane data boundary and exposes port `27017` to public routing |
 
 ## Consequences

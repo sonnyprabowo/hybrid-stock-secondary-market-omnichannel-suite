@@ -5,7 +5,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-012
+    component: observability
     workload-pool: system-auth
 automountServiceAccountToken: false
 ---
@@ -16,7 +16,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-012
+    component: observability
     workload-pool: system-auth
     app.kubernetes.io/name: grafana
 spec:
@@ -30,7 +30,7 @@ spec:
     metadata:
       labels:
         app: hybrid-stock-omnichannel-suite
-        component: comp-012
+        component: observability
         app.kubernetes.io/name: grafana
         workload-pool: system-auth
     spec:
@@ -56,7 +56,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: grafana
-          image: registry.example.com/omnichannel/grafana@sha256:5555555555555555555555555555555555555555555555555555555555555555
+          image: grafana/grafana:11.3.0@sha256:a0f881232a6fb71a0554a47d0fe2203b6888fe77f4cefb7ea62bed7eb54e13c3
           env:
             - name: GF_ANALYTICS_REPORTING_ENABLED
               value: "false"
@@ -147,7 +147,7 @@ metadata:
   namespace: system-auth
   labels:
     app: hybrid-stock-omnichannel-suite
-    component: comp-012
+    component: observability
     workload-pool: system-auth
 spec:
   type: ClusterIP

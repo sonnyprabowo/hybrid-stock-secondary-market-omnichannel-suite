@@ -1,4 +1,4 @@
-# Air-gapped On-Premises FRR Daemon Configuration (ASN 65000, COMP-010)
+# Air-gapped On-Premises FRR Daemon Configuration (ASN 65000)
 zebra=yes
 bgpd=yes
 bfdd=yes

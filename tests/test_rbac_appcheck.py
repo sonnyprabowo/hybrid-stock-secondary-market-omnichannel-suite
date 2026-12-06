@@ -77,7 +77,7 @@ def inspect_k8s_security_and_rbac(rendered_yaml: str) -> list[str]:
 
 
 class TestRbacAppCheckAndGke(unittest.TestCase):
-    """DOD-08 / TEST-008 verification for 4-pool GKE, Firebase App Check, Kustomize, and 4-role RBAC."""
+    """Verification tests for 4-pool GKE, Firebase App Check, Kustomize, and 4-role RBAC."""
 
     def test_required_files_exist_utf8_no_bom_lf(self) -> None:
         expected_files = [
@@ -218,7 +218,7 @@ class TestRbacAppCheckAndGke(unittest.TestCase):
         self.assertIn("10.16.64.0/18", gke_src)
         self.assertIn("10.16.128.0/20", gke_src)
         self.assertIn('app       = "hybrid-stock-omnichannel-suite"', gke_src)
-        self.assertIn('component = "comp-006"', gke_src)
+        self.assertIn('component = "gke-platform"', gke_src)
 
         for svc in ("container.googleapis.com", "iamcredentials.googleapis.com", "sts.googleapis.com"):
             self.assertIn(svc, gke_src)

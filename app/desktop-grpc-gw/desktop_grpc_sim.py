@@ -180,7 +180,7 @@ def _validate_order_intent_dict(intent: dict[str, Any]) -> None:
     if any(k in intent for k in _FORBIDDEN_LAYOUT_KEYS):
         raise ContractValidationError(
             ERR_UI_LAYOUT_FORBIDDEN,
-            "UI layout payload is forbidden on Spanner/gRPC order paths (INV-07)",
+            "UI layout payload is forbidden on Spanner/gRPC order paths",
         )
     validate_schema_version(intent.get("schema_version"))
     idem = intent.get("idempotency_key", "")

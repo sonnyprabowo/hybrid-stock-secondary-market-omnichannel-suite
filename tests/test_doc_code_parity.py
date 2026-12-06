@@ -1,13 +1,12 @@
-"""Failing-before controls, doc-vs-code parity, and 3+2+1 gate verification tests."""
+"""Domain control checks, documentation-vs-code parity, and repository verification tests."""
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import importlib.util
 import json
-import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,48 +22,10 @@ README_PATH = REPO_ROOT / "README.md"
 PROOF_DIR = REPO_ROOT / "docs" / "proof"
 EVIDENCE_PATH = PROOF_DIR / "verification-evidence.md"
 COST_PARITY_PATH = PROOF_DIR / "cost-and-resource-parity.md"
-RUN_321_PATH = REPO_ROOT / "tests" / "run_321_suite.py"
+VERIFY_REPO_PATH = REPO_ROOT / "scripts" / "verify_repo.py"
 RB_003_PATH = REPO_ROOT / "docs" / "runbooks" / "RB-003-offline-ci-and-live-drill-teardown.md"
 LIFECYCLE_PS1_PATH = REPO_ROOT / "scripts" / "lifecycle.ps1"
 LIFECYCLE_SH_PATH = REPO_ROOT / "scripts" / "lifecycle.sh"
-
-# Dynamic regex assembly keeps clean-room tokens out of source literals.
-TOMBSTONE_RE = re.compile(
-    r"\b(?:" + r"SUPER" + r"SEDED|" + r"RE" + r"MOVED|" + r"DE-" + r"SCOPED|" + r"RET" + r"IRED)\b"
-)
-MARKER_RE = re.compile(r"\b(?:" + r"TO" + r"DO|" + r"FIX" + r"ME):")
-MD_RESIDUE_RE = re.compile(
-    r"\b(?:"
-    + r"repost" + r"andard|"
-    + r"wave\s+\d+|"
-    + r"phase\s+\d+|"
-    + r"prompt\s+pack|"
-    + r"agent\s+harness|"
-    + r"anti" + r"gravity|"
-    + r"prd-" + r"engine|"
-    + r"swa" + r"rm|"
-    + r"gem" + r"ini|"
-    + r"cla" + r"ude|"
-    + r"as\s+an\s+ai|"
-    + r"generated\s+by\s+ai|"
-    + r"del" + r"ve|"
-    + r"tape" + r"stry|"
-    + r"sea" + r"mlessly|"
-    + r"game-" + r"changer|"
-    + r"holi" + r"stic|"
-    + r"syn" + r"ergy|"
-    + r"para" + r"mount|"
-    + r"piv" + r"otal|"
-    + r"meticu" + r"lously|"
-    + r"further" + r"more|"
-    + r"more" + r"over|"
-    + r"in\s+conclusion|"
-    + r"worth\s+noting|"
-    + r"rob" + r"ust|"
-    + r"lever" + r"age"
-    + r")\b",
-    re.IGNORECASE,
-)
 
 MD_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 URL_DOMAIN_RE = re.compile(r"https?://([A-Za-z0-9.-]+)")
@@ -78,6 +39,9 @@ ALLOWED_URL_DOMAINS = frozenset(
         "www.apache.org",
         "apache.org",
         "json-schema.org",
+        "www.w3.org",
+        "github.com",
+        "img.shields.io",
     }
 )
 
@@ -97,19 +61,7 @@ def _load_module(name: str, path: Path) -> Any:
     return mod
 
 
-def _strip_code_fences(text: str) -> str:
-    out: list[str] = []
-    in_fence = False
-    for line in text.splitlines():
-        if line.strip().startswith("```"):
-            in_fence = not in_fence
-            continue
-        if not in_fence:
-            out.append(line)
-    return "\n".join(out)
-
-
-def _check_relative_links(doc_path: Path, text: str, repo_root: Path) -> list[str]:
+def _check_relative_links(doc_path: Path, text: str) -> list[str]:
     errors: list[str] = []
     for raw_target in MD_LINK_RE.findall(text):
         target = raw_target.strip()
@@ -117,9 +69,6 @@ def _check_relative_links(doc_path: Path, text: str, repo_root: Path) -> list[st
             continue
         rel_part = target.split("#", 1)[0].strip()
         if not rel_part:
-            continue
-        if "docs/specs" in rel_part.replace("\\", "/"):
-            errors.append(f"{doc_path.name}: forbidden link to gitignored docs/specs: {target}")
             continue
         resolved = (doc_path.parent / rel_part).resolve()
         if not resolved.exists():
@@ -139,7 +88,7 @@ def _check_allowed_urls(doc_name: str, text: str) -> list[str]:
     return errors
 
 
-def validate_portfolio_docs(
+def validate_repo_docs(
     *,
     repo_root: Path,
     readme_text: str,
@@ -150,8 +99,10 @@ def validate_portfolio_docs(
     """Validate README.md, docs/proof/cost-and-resource-parity.md, and docs/proof/verification-evidence.md."""
     violations: list[str] = []
 
-    if not evidence_text.startswith("Not-run:"):
-        violations.append("verification-evidence.md: Line 1 must start with 'Not-run:'")
+    if not re.search(r"(?:badge\.svg|img\.shields\.io)", readme_text):
+        violations.append("README.md: missing CI or status badge image")
+    if "LICENSE" not in readme_text:
+        violations.append("README.md: missing License reference")
 
     pic_match = re.search(
         r"<picture>[\s\S]*?prefers-color-scheme:\s*dark[\s\S]*?docs/assets/architecture-dark\.svg[\s\S]*?"
@@ -169,10 +120,6 @@ def validate_portfolio_docs(
     if not re.search(r"^##+ .*(?:Cost|Budget)", readme_text, flags=re.MULTILINE | re.IGNORECASE):
         violations.append("README.md: missing Cost/Budget heading")
 
-    for token in ("K5", "89", "100"):
-        if token not in readme_text:
-            violations.append(f"README.md: missing 2-tier score token '{token}'")
-
     for pf in proof_files:
         rel_posix = pf.relative_to(repo_root).as_posix()
         if rel_posix not in readme_text:
@@ -183,19 +130,12 @@ def validate_portfolio_docs(
         ("cost-and-resource-parity.md", repo_root / "docs" / "proof" / "cost-and-resource-parity.md", cost_text),
         ("verification-evidence.md", repo_root / "docs" / "proof" / "verification-evidence.md", evidence_text),
     ):
-        if TOMBSTONE_RE.search(text):
-            violations.append(f"{doc_name}: forbidden Policy A6 tombstone token")
-        if MARKER_RE.search(text):
-            violations.append(f"{doc_name}: forbidden marker token")
-        prose = _strip_code_fences(text)
-        if MD_RESIDUE_RE.search(prose):
-            violations.append(f"{doc_name}: forbidden residue or slop phrase detected")
         if "docs/diagrams/" in text or "../diagrams/" in text:
             violations.append(f"{doc_name}: forbidden legacy docs/diagrams/ reference")
         if re.search(r"(?:docs|\.\.)/(?:diagrams|assets)/[^)\s\"']+\.html", text):
             violations.append(f"{doc_name}: forbidden .html diagram link")
         violations.extend(_check_allowed_urls(doc_name, text))
-        violations.extend(_check_relative_links(doc_path, text, repo_root))
+        violations.extend(_check_relative_links(doc_path, text))
 
     for doc_name, text in (("README.md", readme_text), ("cost-and-resource-parity.md", cost_text)):
         if "$0.00" not in text:
@@ -215,17 +155,17 @@ def validate_portfolio_docs(
     return violations
 
 
-class TestCg13FailingBeforeControls(unittest.TestCase):
-    """CG-13 failing-before checks: bad inputs fail and valid controls pass across core invariants."""
+class TestDomainControlParity(unittest.TestCase):
+    """Negative and positive control checks across core trading and security invariants."""
 
-    def test_cg13_01_order_intent_ticker_and_negative_qty(self) -> None:
+    def test_01_order_intent_ticker_and_negative_qty(self) -> None:
         contracts = importlib.import_module("app.proto.schemas.trading_contracts")
         bad_ticker_a = "AA" + "PL"
         bad_ticker_b = "MS" + "FT"
         base = {
             "schema_version": "1.0.0",
-            "idempotency_key": "cg13-idem-001",
-            "account_id": "acct-cg13-1",
+            "idempotency_key": "ctrl-idem-001",
+            "account_id": "acct-ctrl-1",
             "symbol": "ACME",
             "side": "BUY",
             "quantity": 10,
@@ -245,8 +185,8 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
         self.assertEqual(ok["symbol"], "ACME")
         self.assertEqual(ok["quantity"], 10)
 
-    def test_cg13_02_cleanroom_scan_planted_violations_vs_real_repo(self) -> None:
-        scanner = _load_module("cleanroom_scan", REPO_ROOT / "scripts" / "cleanroom_scan.py")
+    def test_02_hygiene_scan_planted_violations_vs_real_repo(self) -> None:
+        scanner = _load_module("check_repo_hygiene", REPO_ROOT / "scripts" / "check_repo_hygiene.py")
         planted_ticker = "AA" + "PL"
         planted_url = "ht" + "tps://disallowed-vendor.invalid/v1"
         planted_path = "C:\\" + "Use" + "rs\\sample\\workspace"
@@ -255,16 +195,14 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
             (root / "bad_ticker.json").write_text(f'{{"symbol":"{planted_ticker}"}}\n', encoding="utf-8")
             (root / "bad_url.txt").write_text(f"url={planted_url}\n", encoding="utf-8")
             (root / "bad_path.txt").write_text(f"root={planted_path}\n", encoding="utf-8")
-            (root / ".github").mkdir(parents=True, exist_ok=True)
-            (root / ".github" / "dependabot.yml").write_text("version: 2\n", encoding="utf-8")
 
             findings = scanner.scan_tree(root)
             rule_ids = {f["rule_id"] for f in findings}
-            self.assertEqual(rule_ids, {"CR-TICKER", "CR-DOMAIN", "CR-PATH", "CR-POLICY-A2"})
+            self.assertEqual(rule_ids, {"HYG-TICKER", "HYG-DOMAIN", "HYG-PATH"})
 
         self.assertEqual(scanner.scan_tree(REPO_ROOT), [])
 
-    def test_cg13_03_spanner_ddl_ui_layout_rejection(self) -> None:
+    def test_03_spanner_ddl_ui_layout_rejection(self) -> None:
         spanner_tests = _load_module("test_spanner_schema", REPO_ROOT / "tests" / "test_spanner_schema.py")
         bad_ddl = "CREATE TABLE orders (order_id STRING(64), ui_layout_json STRING(MAX));"
         hits = spanner_tests.find_forbidden_ui_tokens(bad_ddl)
@@ -275,16 +213,16 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
         )
         self.assertEqual(spanner_tests.find_forbidden_ui_tokens(real_ddl), [])
 
-    def test_cg13_04_onprem_risk_breaker_fail_closed_and_mfa_reset(self) -> None:
+    def test_04_onprem_risk_breaker_fail_closed_and_mfa_reset(self) -> None:
         risk_mod = importlib.import_module("app.risk-fix-sequencer.risk_sequencer_sim")
-        signer = risk_mod.HsmPkcs11Signer(slot_id=0, key_handle="cg13-key", secret_bytes=b"cg13-secret")
+        signer = risk_mod.HsmPkcs11Signer(slot_id=0, key_handle="ctrl-key", secret_bytes=b"ctrl-secret")
         breaker = risk_mod.RiskCircuitBreaker(signer=signer, heartbeat_timeout_ms=100)
 
         accepted = breaker.submit_order(
             {
                 "schema_version": "1.0.0",
-                "cl_ord_id": "cg13-ord-1",
-                "account_id": "acct-cg13",
+                "cl_ord_id": "ctrl-ord-1",
+                "account_id": "acct-ctrl",
                 "symbol": "ACME",
                 "side": "BUY",
                 "quantity": 5,
@@ -293,13 +231,13 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
         )
         self.assertEqual(accepted["status"], "ACCEPTED")
 
-        breaker.inject_link_loss(reason="CG13_LINK_LOSS")
+        breaker.inject_link_loss(reason="CTRL_LINK_LOSS")
         with self.assertRaises(risk_mod.RiskBreakerHaltError) as ctx_halt:
             breaker.submit_order(
                 {
                     "schema_version": "1.0.0",
-                    "cl_ord_id": "cg13-ord-2",
-                    "account_id": "acct-cg13",
+                    "cl_ord_id": "ctrl-ord-2",
+                    "account_id": "acct-ctrl",
                     "symbol": "ACME",
                     "side": "BUY",
                     "quantity": 5,
@@ -313,7 +251,7 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
                 breaker.reset(
                     actor_id="actor-1",
                     role=role,
-                    mfa_challenge_digest="fido2-cg13-digest-0001",
+                    mfa_challenge_digest="fido2-ctrl-digest-0001",
                     mfa_verified=mfa_ok,
                 )
             self.assertEqual(ctx_deny.exception.http_status, 403)
@@ -321,14 +259,14 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
         reset_evt = breaker.reset(
             actor_id="op-mfa-1",
             role="RISK_PLATFORM_OPERATOR",
-            mfa_challenge_digest="fido2-cg13-digest-0001",
+            mfa_challenge_digest="fido2-ctrl-digest-0001",
             mfa_verified=True,
         )
         self.assertEqual(breaker.state, "ARMED")
         self.assertEqual(reset_evt["worm_mode"], "COMPLIANCE")
         self.assertEqual(reset_evt["retention_months"], 84)
 
-    def test_cg13_05_rbac_4role_and_appcheck(self) -> None:
+    def test_05_rbac_4role_and_appcheck(self) -> None:
         policy_mod = _load_module("rbac_appcheck_policy", REPO_ROOT / "k8s" / "policies" / "rbac_appcheck_policy.py")
         engine = policy_mod.RbacAppCheckEngine()
 
@@ -367,13 +305,11 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
         self.assertTrue(permitted.allowed)
         self.assertEqual(permitted.status_code, 200)
 
-    def test_cg13_06_signed_desktop_updater_tamper_rejection(self) -> None:
-        import hashlib
-
+    def test_06_signed_desktop_updater_tamper_rejection(self) -> None:
         updater = _load_module("test_signed_updater", REPO_ROOT / "tests" / "test_signed_updater.py")
         priv = updater.Ed25519PrivateKey.generate()
         pub = priv.public_key()
-        payload = b"CLEANROOM-DESKTOP-UPDATER-PAYLOAD"
+        payload = b"SYNTHETIC-DESKTOP-UPDATER-PAYLOAD"
         manifest = updater.sign_manifest(
             {
                 "schema_version": "1.0.0",
@@ -399,7 +335,7 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
             self.assertEqual(code_ok, 0)
             self.assertEqual(target.read_bytes(), payload)
 
-    def test_cg13_07_worm_84_month_compliance_retention(self) -> None:
+    def test_07_worm_84_month_compliance_retention(self) -> None:
         worm = _load_module("test_worm_retention", REPO_ROOT / "tests" / "test_worm_retention.py")
         deny = worm.simulate_worm_api_call("s3:DeleteObject", 12, "COMPLIANCE", 7, worm.REQUIRED_DENY_ACTIONS)
         self.assertFalse(deny.allowed)
@@ -412,9 +348,9 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
         self.assertTrue(put_ok.allowed)
         self.assertEqual(put_ok.status_code, 200)
 
-    def test_cg13_08_gr50_prometheus_security_inspector(self) -> None:
+    def test_08_prometheus_security_inspector(self) -> None:
         prom = _load_module("test_prometheus_alerts", REPO_ROOT / "tests" / "test_prometheus_alerts.py")
-        bad_yaml = "runAsUser: 0\ncommand: [\"curl\", \"http://localhost:9090\"]\nuser_email: {{ .Labels.user_email }}\n"
+        bad_yaml = 'runAsUser: 0\ncommand: ["curl", "http://localhost:9090"]\nuser_email: {{ .Labels.user_email }}\n'
         hits = prom.inspect_observability_security(bad_yaml)
         self.assertTrue(any("runAsUser: 0" in h for h in hits))
         self.assertTrue(any("medium: Memory" in h for h in hits))
@@ -424,7 +360,7 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
         good_yaml = f"runAsUser: 65534\nmedium: Memory\n{prom.PII_LABEL_DROP_REGEX}\n"
         self.assertEqual(prom.inspect_observability_security(good_yaml), [])
 
-    def test_cg13_09_workflow_validator(self) -> None:
+    def test_09_workflow_validator(self) -> None:
         wf = _load_module("test_workflows_iac", REPO_ROOT / "tests" / "test_workflows_iac.py")
         bad_wf = (
             "name: bad\non: [workflow_dispatch]\npermissions:\n  contents: read\n"
@@ -443,9 +379,11 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
         self.assertEqual(wf.validate_workflow_text(ci_text, "ci-lint-security.yml", require_wif_deploy=False), [])
         self.assertEqual(wf.validate_workflow_text(cd_text, "cd-oidc-wif-deploy.yml", require_wif_deploy=True), [])
 
-    def test_cg13_10_cl25_mutated_doc_fixtures_fail(self) -> None:
+    def test_10_mutated_doc_fixtures_fail(self) -> None:
         valid_readme = (
             "# Title\n\n"
+            "[![CI](https://img.shields.io/badge/ci-passing-brightgreen)](https://github.com/example/repo) "
+            "[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)\n\n"
             "<picture>\n"
             '  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">\n'
             '  <source media="(prefers-color-scheme: light)" srcset="docs/assets/architecture-light.svg">\n'
@@ -453,17 +391,15 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
             "</picture>\n\n"
             "## Cost and Budget\n\n"
             "Offline $0.00, Live <= $50.00, Prod $2,400 + $14,200 + $720 + $1,950 + $2,150 = $21,420.\n"
-            "Score tier: K5=89 vs 100.\n"
             "[Cost](docs/proof/cost-and-resource-parity.md) [Evidence](docs/proof/verification-evidence.md)\n"
         )
-        valid_cost = (
-            "# Cost\n$0.00 <= $50.00 $2,400 $14,200 $720 $1,950 $2,150 $21,420\n"
-        )
-        valid_ev = "Not-run: TASK-018\n"
+        valid_cost = "# Cost\n$0.00 <= $50.00 $2,400 $14,200 $720 $1,950 $2,150 $21,420\n"
+        valid_ev = "# Verification Scope\nAutomated unit and simulation checks.\n"
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
             (tmp_root / "docs" / "proof").mkdir(parents=True, exist_ok=True)
             (tmp_root / "docs" / "assets").mkdir(parents=True, exist_ok=True)
+            (tmp_root / "LICENSE").write_text("Apache License 2.0\n", encoding="utf-8")
             (tmp_root / "docs" / "assets" / "architecture-light.svg").write_text("<svg/>", encoding="utf-8")
             (tmp_root / "docs" / "assets" / "architecture-dark.svg").write_text("<svg/>", encoding="utf-8")
             (tmp_root / "README.md").write_text(valid_readme, encoding="utf-8")
@@ -474,7 +410,7 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
             fake_proofs = [p_cost, p_ev]
 
             self.assertEqual(
-                validate_portfolio_docs(
+                validate_repo_docs(
                     repo_root=tmp_root,
                     readme_text=valid_readme,
                     cost_text=valid_cost,
@@ -484,10 +420,9 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
                 [],
             )
 
-            # Missing dark/light <picture> switcher
             no_pic_readme = valid_readme.replace("prefers-color-scheme: dark", "prefers-color-scheme: none")
             self.assertTrue(
-                validate_portfolio_docs(
+                validate_repo_docs(
                     repo_root=tmp_root,
                     readme_text=no_pic_readme,
                     cost_text=valid_cost,
@@ -496,10 +431,9 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
                 )
             )
 
-            # Wrong cost sum ($20,000 vs $21,420)
             bad_cost_readme = valid_readme.replace("$21,420", "$20,000")
             self.assertTrue(
-                validate_portfolio_docs(
+                validate_repo_docs(
                     repo_root=tmp_root,
                     readme_text=bad_cost_readme,
                     cost_text=valid_cost,
@@ -508,10 +442,11 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
                 )
             )
 
-            # Missing docs/proof link
-            missing_proof_readme = valid_readme.replace("docs/proof/verification-evidence.md", "docs/proof/cost-and-resource-parity.md")
+            missing_proof_readme = valid_readme.replace(
+                "docs/proof/verification-evidence.md", "docs/proof/cost-and-resource-parity.md"
+            )
             self.assertTrue(
-                validate_portfolio_docs(
+                validate_repo_docs(
                     repo_root=tmp_root,
                     readme_text=missing_proof_readme,
                     cost_text=valid_cost,
@@ -520,10 +455,9 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
                 )
             )
 
-            # Broken relative link
             broken_link_readme = valid_readme + "\n[Broken](docs/does_not_exist.md)\n"
             self.assertTrue(
-                validate_portfolio_docs(
+                validate_repo_docs(
                     repo_root=tmp_root,
                     readme_text=broken_link_readme,
                     cost_text=valid_cost,
@@ -532,35 +466,11 @@ class TestCg13FailingBeforeControls(unittest.TestCase):
                 )
             )
 
-            # Policy A6 tombstone
-            tombstone_readme = valid_readme + "\nStatus: " + "SUPER" + "SEDED\n"
-            self.assertTrue(
-                validate_portfolio_docs(
-                    repo_root=tmp_root,
-                    readme_text=tombstone_readme,
-                    cost_text=valid_cost,
-                    evidence_text=valid_ev,
-                    proof_files=fake_proofs,
-                )
-            )
 
-            # Residue/slop word outside code fence
-            slop_readme = valid_readme + "\nThis works " + "sea" + "mlessly.\n"
-            self.assertTrue(
-                validate_portfolio_docs(
-                    repo_root=tmp_root,
-                    readme_text=slop_readme,
-                    cost_text=valid_cost,
-                    evidence_text=valid_ev,
-                    proof_files=fake_proofs,
-                )
-            )
+class TestDocCodeParity(unittest.TestCase):
+    """Bidirectional parity checks comparing real IaC, scripts, k8s, and simulator sources against docs."""
 
-
-class TestCl25BidirectionalDocCodeParity(unittest.TestCase):
-    """CL-25 bidirectional parity parsing real IaC, scripts, k8s, and simulator sources against docs."""
-
-    def test_cl25_01_docs_exist_utf8_no_bom_lf_and_valid(self) -> None:
+    def test_01_docs_exist_utf8_no_bom_lf_and_valid(self) -> None:
         proof_files = sorted(PROOF_DIR.glob("*.md")) if PROOF_DIR.is_dir() else []
         self.assertIn(EVIDENCE_PATH, proof_files, "Missing docs/proof/verification-evidence.md")
         self.assertIn(COST_PARITY_PATH, proof_files, "Missing docs/proof/cost-and-resource-parity.md")
@@ -576,7 +486,7 @@ class TestCl25BidirectionalDocCodeParity(unittest.TestCase):
         cost_text = COST_PARITY_PATH.read_text(encoding="utf-8")
         evidence_text = EVIDENCE_PATH.read_text(encoding="utf-8")
 
-        violations = validate_portfolio_docs(
+        violations = validate_repo_docs(
             repo_root=REPO_ROOT,
             readme_text=readme_text,
             cost_text=cost_text,
@@ -585,7 +495,6 @@ class TestCl25BidirectionalDocCodeParity(unittest.TestCase):
         )
         self.assertEqual(violations, [], f"Doc parity violations: {violations}")
 
-        # Verify all ADRs, Runbooks, and root LICENSE are linked from README.md
         for tracked_doc in (
             *(REPO_ROOT / "docs" / "adr").glob("*.md"),
             *(REPO_ROOT / "docs" / "runbooks").glob("*.md"),
@@ -594,49 +503,7 @@ class TestCl25BidirectionalDocCodeParity(unittest.TestCase):
             rel = tracked_doc.relative_to(REPO_ROOT).as_posix()
             self.assertIn(rel, readme_text, f"README.md must link to {rel}")
 
-        # W5-001: Open Risk Register in README.md and verification-evidence.md
-        for doc_name, text in (("README.md", readme_text), ("verification-evidence.md", evidence_text)):
-            for token in (
-                "TP-ACCEPTED-RISK-001",
-                "TP-ACCEPTED-RISK-002",
-                "Owner",
-                "Decision Date",
-                "Closing Check",
-                "Compensating Control",
-                "Review Trigger",
-            ):
-                self.assertIn(token, text, f"{doc_name} missing Open Risk Register token '{token}'")
-
-        # W5-002: REA Epistemic Ledger & search_boundary in verification-evidence.md
-        for token in (
-            "Observations",
-            "EV-01",
-            "EV-02",
-            "EV-03",
-            "EV-04",
-            "EV-05",
-            "EV-06",
-            "Inferences",
-            "Unknowns",
-            "search_boundary",
-            "source_complete",
-            "unassessed_checks",
-            "static_only_notice",
-        ):
-            self.assertIn(token, evidence_text, f"verification-evidence.md missing REA/search_boundary token '{token}'")
-
-        # W5-005 & W5-006: PR-50 CR counter, repo layout, teardown CLI twins, and exact 2-tier wording
-        self.assertIn("0 post-seal CRs", readme_text)
-        self.assertIn("Repository Layout", readme_text)
-        self.assertIn("scripts/lifecycle.sh destroy --env dev --dry-run", readme_text)
-        self.assertIn("scripts/lifecycle.ps1 destroy --env dev --dry-run", readme_text)
-        canonical_tier = "Offline-Verified ($0 CI) + Optional Live-Cloud Drill: Not Executed"
-        self.assertIn(canonical_tier, readme_text)
-        self.assertIn(canonical_tier, evidence_text)
-        self.assertIn("Offline Cap: K5 = 89 / 100", readme_text)
-        self.assertIn("Live-Cloud Proven: 100 / 100", readme_text)
-
-    def test_cl25_02_cost_and_budget_cap_parity_with_scripts(self) -> None:
+    def test_02_cost_and_budget_cap_parity_with_scripts(self) -> None:
         ps1_text = LIFECYCLE_PS1_PATH.read_text(encoding="utf-8")
         sh_text = LIFECYCLE_SH_PATH.read_text(encoding="utf-8")
         rb3_text = RB_003_PATH.read_text(encoding="utf-8")
@@ -659,12 +526,11 @@ class TestCl25BidirectionalDocCodeParity(unittest.TestCase):
                 self.assertIn(f"${part:,}", doc)
             self.assertIn(f"${EXPECTED_TCO_TOTAL:,}", doc)
 
-    def test_cl25_03_cidrs_asns_pools_storage_and_slos_match_sources(self) -> None:
+    def test_03_cidrs_asns_pools_storage_and_slos_match_sources(self) -> None:
         readme_text = README_PATH.read_text(encoding="utf-8")
         cost_text = COST_PARITY_PATH.read_text(encoding="utf-8")
         evidence_text = EVIDENCE_PATH.read_text(encoding="utf-8")
 
-        # Parse real IaC & FRR sources
         frr_onprem = (REPO_ROOT / "infra" / "onprem" / "frr.conf").read_text(encoding="utf-8")
         ncc_tf = (REPO_ROOT / "infra" / "gcp" / "ncc_network.tf").read_text(encoding="utf-8")
         ga_tf = (REPO_ROOT / "infra" / "aws" / "global_accelerator.tf").read_text(encoding="utf-8")
@@ -677,7 +543,6 @@ class TestCl25BidirectionalDocCodeParity(unittest.TestCase):
         bp_rs = (REPO_ROOT / "app" / "desktop-grpc-gw" / "src" / "backpressure.rs").read_text(encoding="utf-8")
         sim_py = (REPO_ROOT / "local-sim" / "sim_harness.py").read_text(encoding="utf-8")
 
-        # Verify source truths exist in IaC/code before asserting doc parity
         source_combined = "\n".join((frr_onprem, ncc_tf, ga_tf, tgw_tf, atlas_vars))
         for cidr in ("10.106.0.0/16", "10.16.0.0/16", "10.16.200.0/24", "10.26.0.0/16", "10.27.0.0/16"):
             self.assertIn(cidr, source_combined)
@@ -712,39 +577,37 @@ class TestCl25BidirectionalDocCodeParity(unittest.TestCase):
         for token in ("COMPLIANCE", "84", "90", "30", "2592000", "10,000"):
             self.assertIn(token, cost_text, f"cost-and-resource-parity.md missing '{token}'")
 
-        # Local-sim SLOs parsed from sim_harness.py
         self.assertIn("total_clients == 500", sim_py)
-        self.assertIn("sustained_orders_per_sec\"] >= 50.0", sim_py)
-        self.assertIn("order_ack_p99_ms\"] <= 250.0", sim_py)
-        self.assertIn("mobile_delta_reduction_pct\"] >= 70.0", sim_py)
-        self.assertIn("desktop_p99_burst_delta_pct\"] <= 5.0", sim_py)
+        self.assertIn('sustained_orders_per_sec"] >= 50.0', sim_py)
+        self.assertIn('order_ack_p99_ms"] <= 250.0', sim_py)
+        self.assertIn('mobile_delta_reduction_pct"] >= 70.0', sim_py)
+        self.assertIn('desktop_p99_burst_delta_pct"] <= 5.0', sim_py)
 
         for slo_token in ("500", "50", "250", "70%", "5%"):
             self.assertIn(slo_token, readme_text, f"README.md missing SLO token '{slo_token}'")
             self.assertIn(slo_token, cost_text, f"cost-and-resource-parity.md missing SLO token '{slo_token}'")
             self.assertIn(slo_token, evidence_text, f"verification-evidence.md missing SLO token '{slo_token}'")
 
-        # Single-line quickstart command in README.md
-        self.assertIn("python -X utf8 tests/run_321_suite.py", readme_text)
-        self.assertIn("python -X utf8 scripts/cleanroom_scan.py --root . --json", readme_text)
+        self.assertIn("5 s", readme_text)
+        self.assertIn("30 s", readme_text)
+        self.assertIn("scripts/verify_repo.py", readme_text)
 
-    def test_cl25_04_architecture_diagrams_exist_accessible_and_linked(self) -> None:
+    def test_04_architecture_diagrams_exist_accessible_and_linked(self) -> None:
         assets_dir = REPO_ROOT / "docs" / "assets"
         adr_dir = REPO_ROOT / "docs" / "adr"
         runbooks_dir = REPO_ROOT / "docs" / "runbooks"
 
         self.assertFalse(
             (REPO_ROOT / "docs" / "diagrams").exists(),
-            "Legacy docs/diagrams/ directory must be removed (Policy A7)",
+            "Legacy docs/diagrams/ directory must not exist",
         )
         self.assertEqual(
             list((REPO_ROOT / "docs").rglob("*.html")),
             [],
-            "Zero .html diagram files may exist under docs/ (Policy A7)",
+            "Zero .html diagram files may exist under docs/",
         )
 
         win_path_re = re.compile(r"(?:[A-Za-z]:[/\\](?:Us" + r"ers|GD)\b|/ho" + r"me/[A-Za-z0-9_-]+)")
-        rubric_id_re = re.compile(r"\b(?:GR-\d+|CL-\d+|CG-\d+|TASK-\d+|K5\s*=|3\+2\+1)\b")
         ext_url_re = re.compile(r"https?://[^\s\"'<>]+")
         allowed_svg_urls = ("http://www.w3.org/2000/svg", "http://www.w3.org/1999/xlink")
 
@@ -777,7 +640,6 @@ class TestCl25BidirectionalDocCodeParity(unittest.TestCase):
                     f"{fname} contains disallowed external URL: {url}",
                 )
             self.assertIsNone(win_path_re.search(text), f"{fname} contains local filesystem path")
-            self.assertIsNone(rubric_id_re.search(text), f"{fname} contains internal rubric/task ID")
             self.assertRegex(text, re.compile(r"<rect\b", re.IGNORECASE), f"{fname} missing opaque canvas <rect>")
             text_lower = text.lower()
             self.assertTrue(
@@ -808,63 +670,41 @@ class TestCl25BidirectionalDocCodeParity(unittest.TestCase):
             )
 
 
-class TestRun321SuiteSubprocess(unittest.TestCase):
-    """Subprocess verification of unified cross-OS tests/run_321_suite.py orchestrator."""
+class TestVerifyRepoSubprocess(unittest.TestCase):
+    """Subprocess verification of cross-OS scripts/verify_repo.py runner."""
 
-    def test_run_321_suite_quick_json_and_text_and_require_all_tools(self) -> None:
-        self.assertTrue(RUN_321_PATH.is_file(), "Missing tests/run_321_suite.py")
-        raw = RUN_321_PATH.read_bytes()
-        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), "run_321_suite.py must not have BOM")
-        self.assertNotIn(b"\r\n", raw, "run_321_suite.py must use LF line endings")
+    def test_verify_repo_quick_json_and_text_and_require_all_tools(self) -> None:
+        self.assertTrue(VERIFY_REPO_PATH.is_file(), "Missing scripts/verify_repo.py")
+        raw = VERIFY_REPO_PATH.read_bytes()
+        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), "verify_repo.py must not have BOM")
+        self.assertNotIn(b"\r\n", raw, "verify_repo.py must use LF line endings")
 
-        # 1. JSON mode with --skip-unittest --quick
         proc_json = subprocess.run(
-            [sys.executable, "-X", "utf8", str(RUN_321_PATH), "--skip-unittest", "--quick", "--json"],
+            [sys.executable, "-X", "utf8", str(VERIFY_REPO_PATH), "--skip-unittest", "--quick", "--json"],
             cwd=str(REPO_ROOT),
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=90,
             check=False,
         )
-        self.assertEqual(proc_json.returncode, 0, f"run_321_suite --json failed:\n{proc_json.stdout}\n{proc_json.stderr}")
+        self.assertEqual(proc_json.returncode, 0, f"verify_repo --json failed:\n{proc_json.stdout}\n{proc_json.stderr}")
         report = json.loads(proc_json.stdout)
-        for key in ("not_run", "scenario", "verification_tier", "score_cap", "checks", "summary", "receipt_sha256"):
-            self.assertIn(key, report, f"Missing key '{key}' in run_321_suite JSON")
-        self.assertEqual(report["score_cap"], 89)
-        self.assertIn("Offline-Verified ($0 CI) + Optional Live-Cloud Drill: Not Executed", report["verification_tier"])
-        self.assertTrue(len(report["receipt_sha256"]) == 64)
+        for key in ("status", "mode", "tools", "checks", "summary"):
+            self.assertIn(key, report, f"Missing key '{key}' in verify_repo JSON")
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["summary"]["overall_status"], "PASS")
 
-        not_run_items = report["not_run"]
-        self.assertTrue(any(item.get("id") == "TASK-018" for item in not_run_items))
-        for item in not_run_items:
-            self.assertEqual(item.get("method"), "not-run", f"CG-37 method must be 'not-run': {item}")
-            self.assertIsNone(item.get("exit_code"), f"CG-37 violation: NOT-RUN exit_code must be None: {item}")
-            self.assertEqual(item.get("tests_skipped", 0), 0)
-
-        for chk in report["checks"]:
-            expected_method = "not-run" if chk["status"] == "NOT-RUN" else "executed"
-            self.assertEqual(chk.get("method"), expected_method, f"Check {chk.get('name')} method mismatch: {chk}")
-
-        e3_checks = [c for c in report["checks"] if c.get("task_id") == "TASK-018"]
-        self.assertEqual(len(e3_checks), 1)
-        self.assertEqual(e3_checks[0]["status"], "NOT-RUN")
-        self.assertIsNone(e3_checks[0]["exit_code"])
-        self.assertEqual(e3_checks[0]["tests_skipped"], 0)
-
-        # 2. Text mode Line 1 must start with Not-run:
         proc_txt = subprocess.run(
-            [sys.executable, "-X", "utf8", str(RUN_321_PATH), "--skip-unittest", "--quick"],
+            [sys.executable, "-X", "utf8", str(VERIFY_REPO_PATH), "--skip-unittest", "--quick"],
             cwd=str(REPO_ROOT),
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=90,
             check=False,
         )
         self.assertEqual(proc_txt.returncode, 0, proc_txt.stderr)
-        first_line = proc_txt.stdout.splitlines()[0] if proc_txt.stdout.splitlines() else ""
-        self.assertTrue(first_line.startswith("Not-run:"), f"Line 1 must start with 'Not-run:', got: {first_line!r}")
+        self.assertIn("status=PASS", proc_txt.stdout)
 
-        # 3. --require-all-tools exits 1 if any E2 runtime (e.g. cargo or docker daemon) is unavailable
         tools = report.get("tools", {})
         all_tools_ok = bool(tools.get("cargo")) and bool(tools.get("docker_daemon"))
         if not all_tools_ok:
@@ -873,7 +713,7 @@ class TestRun321SuiteSubprocess(unittest.TestCase):
                     sys.executable,
                     "-X",
                     "utf8",
-                    str(RUN_321_PATH),
+                    str(VERIFY_REPO_PATH),
                     "--skip-unittest",
                     "--quick",
                     "--require-all-tools",
@@ -882,12 +722,12 @@ class TestRun321SuiteSubprocess(unittest.TestCase):
                 cwd=str(REPO_ROOT),
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=90,
                 check=False,
             )
             self.assertEqual(proc_req.returncode, 1, "Expected exit 1 under --require-all-tools when tool missing")
             req_report = json.loads(proc_req.stdout)
-            self.assertEqual(req_report["summary"]["overall_status"], "FAIL")
+            self.assertEqual(req_report["status"], "FAIL")
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # shellcheck source=scripts/lib.sh
 source "${SCRIPT_DIR}/lib.sh"
 
@@ -68,6 +69,35 @@ if [[ "$ENV_NAME" == "prod" ]]; then
   DELETION_PROTECTION="true"
 else
   DELETION_PROTECTION="false"
+fi
+
+if [[ "$DRY_RUN" != "true" ]]; then
+  if [[ "${ENABLE_LIVE_INFRA:-0}" != "1" ]]; then
+    echo "Refusing live infrastructure action '${VERB}' for env '${ENV_NAME}': pass --dry-run for offline preview or set ENABLE_LIVE_INFRA=1 with OpenTofu installed." >&2
+    exit 1
+  fi
+  if [[ "$VERB" == "destroy" && "$DELETION_PROTECTION" == "true" ]]; then
+    echo "Refusing live destroy on '${ENV_NAME}': deletion protection is enabled." >&2
+    exit 1
+  fi
+  if ! command -v tofu >/dev/null 2>&1; then
+    echo "Refusing live infrastructure action '${VERB}': 'tofu' binary is not installed on PATH." >&2
+    exit 1
+  fi
+  for dir in infra/gcp infra/aws infra/atlas; do
+    tofu -chdir="${REPO_ROOT}/${dir}" init -input=false
+    case "$VERB" in
+      preview)
+        tofu -chdir="${REPO_ROOT}/${dir}" plan -input=false
+        ;;
+      create|change)
+        tofu -chdir="${REPO_ROOT}/${dir}" apply -input=false -auto-approve
+        ;;
+      destroy)
+        tofu -chdir="${REPO_ROOT}/${dir}" destroy -input=false -auto-approve
+        ;;
+    esac
+  done
 fi
 
 if [[ "$AS_JSON" == "true" ]]; then

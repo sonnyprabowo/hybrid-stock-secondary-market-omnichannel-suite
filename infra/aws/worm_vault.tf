@@ -1,9 +1,9 @@
-# COMP-011: 7-Year (84-Month) S3 Object Lock Compliance WORM Vault, CRR, Keyless GKE WIF,
+# 7-Year (84-Month) S3 Object Lock Compliance WORM Vault, CRR, Keyless GKE WIF,
 # and 30-Day TTL Ephemeral Session Stores (DynamoDB Global + ElastiCache Valkey/Redis).
-# Shared AWS root provider blocks live in global_accelerator.tf (TASK-005).
+# Shared AWS root provider blocks live in global_accelerator.tf.
 
 variable "worm_environment" {
-  description = "Deployment environment label (dev, staging, prod) for COMP-011 WORM and session stores."
+  description = "Deployment environment label (dev, staging, prod) for WORM audit vault and session stores."
   type        = string
   default     = "prod"
 }
@@ -21,7 +21,7 @@ variable "worm_retention_years" {
 
   validation {
     condition     = var.worm_retention_years >= 7
-    error_message = "COMPLIANCE WORM retention must be at least 7 years (84 months) per INV-01."
+    error_message = "COMPLIANCE WORM retention must be at least 7 years (84 months)."
   }
 }
 
@@ -83,13 +83,13 @@ variable "cache_num_cache_clusters" {
 # -----------------------------------------------------------------------------
 
 resource "aws_kms_key" "worm_primary" {
-  description             = "KMS CMK for COMP-011 primary S3 WORM vault, DynamoDB, and ElastiCache encryption"
+  description             = "KMS CMK for primary S3 WORM vault, DynamoDB, and ElastiCache encryption"
   deletion_window_in_days = 30
   enable_key_rotation     = true
 
   tags = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-011"
+    component = "worm-audit"
     env       = var.worm_environment
   }
 }
@@ -101,13 +101,13 @@ resource "aws_kms_alias" "worm_primary" {
 
 resource "aws_kms_key" "worm_failover" {
   provider                = aws.failover
-  description             = "KMS CMK for COMP-011 failover CRR S3 WORM vault and DynamoDB replica encryption"
+  description             = "KMS CMK for failover CRR S3 WORM vault and DynamoDB replica encryption"
   deletion_window_in_days = 30
   enable_key_rotation     = true
 
   tags = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-011"
+    component = "worm-audit"
     env       = var.worm_environment
   }
 }
@@ -129,7 +129,7 @@ resource "aws_s3_bucket" "worm_primary" {
 
   tags = {
     app              = "hybrid-stock-omnichannel-suite"
-    component        = "comp-011"
+    component        = "worm-audit"
     env              = var.worm_environment
     retention_months = "84"
   }
@@ -168,7 +168,7 @@ resource "aws_s3_bucket_object_lock_configuration" "worm_primary" {
   bucket              = aws_s3_bucket.worm_primary.id
   object_lock_enabled = "Enabled"
 
-  # 7 years = 84 months immutable COMPLIANCE lock per INV-01 / DEC-S1-01
+  # 7 years = 84 months immutable COMPLIANCE lock
   rule {
     default_retention {
       mode  = "COMPLIANCE"
@@ -216,7 +216,7 @@ resource "aws_s3_bucket" "worm_failover" {
 
   tags = {
     app              = "hybrid-stock-omnichannel-suite"
-    component        = "comp-011"
+    component        = "worm-audit"
     env              = var.worm_environment
     retention_months = "84"
   }
@@ -317,7 +317,7 @@ resource "aws_iam_role" "worm_crr_replication" {
 
   tags = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-011"
+    component = "worm-audit"
     env       = var.worm_environment
   }
 }
@@ -414,7 +414,7 @@ resource "aws_iam_openid_connect_provider" "worm_gke_wif" {
 
   tags = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-011"
+    component = "worm-audit"
     env       = var.worm_environment
   }
 }
@@ -449,7 +449,7 @@ resource "aws_iam_role" "worm_shipper_wif" {
 
   tags = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-011"
+    component = "worm-audit"
     env       = var.worm_environment
   }
 }
@@ -519,7 +519,7 @@ resource "aws_dynamodb_table" "ephemeral_sessions" {
 
   tags = {
     app                 = "hybrid-stock-omnichannel-suite"
-    component           = "comp-011"
+    component           = "worm-audit"
     env                 = var.worm_environment
     session_ttl_seconds = tostring(var.cache_session_ttl_seconds)
   }
@@ -541,7 +541,7 @@ resource "aws_elasticache_parameter_group" "ephemeral_sessions" {
 
   tags = {
     app                 = "hybrid-stock-omnichannel-suite"
-    component           = "comp-011"
+    component           = "worm-audit"
     env                 = var.worm_environment
     session_ttl_seconds = tostring(var.cache_session_ttl_seconds)
   }
@@ -564,7 +564,7 @@ resource "aws_elasticache_replication_group" "ephemeral_sessions" {
 
   tags = {
     app                 = "hybrid-stock-omnichannel-suite"
-    component           = "comp-011"
+    component           = "worm-audit"
     env                 = var.worm_environment
     session_ttl_seconds = tostring(var.cache_session_ttl_seconds)
   }

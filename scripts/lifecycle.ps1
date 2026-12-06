@@ -1,5 +1,6 @@
 $ErrorActionPreference = "Stop"
 
+$RepoRoot = Split-Path -Parent $PSScriptRoot
 $Verb = ""
 $EnvName = ""
 $DryRun = $false
@@ -82,13 +83,39 @@ $TeardownLabel = "app=hybrid-stock-omnichannel-suite"
 $BudgetCapUsd = 50
 $DeletionProtection = ($EnvName -eq "prod")
 
+if (-not $DryRun) {
+    if ($env:ENABLE_LIVE_INFRA -ne "1") {
+        [Console]::Error.WriteLine("Refusing live infrastructure action '$Verb' for env '$EnvName': pass --dry-run for offline preview or set ENABLE_LIVE_INFRA=1 with OpenTofu installed.")
+        exit 1
+    }
+    if ($Verb -eq "destroy" -and $DeletionProtection) {
+        [Console]::Error.WriteLine("Refusing live destroy on '$EnvName': deletion protection is enabled.")
+        exit 1
+    }
+    $tofuCmd = Get-Command tofu -ErrorAction SilentlyContinue
+    if (-not $tofuCmd) {
+        [Console]::Error.WriteLine("Refusing live infrastructure action '$Verb': 'tofu' binary is not installed on PATH.")
+        exit 1
+    }
+    foreach ($dir in @("infra/gcp", "infra/aws", "infra/atlas")) {
+        $targetDir = Join-Path $RepoRoot $dir
+        & $tofuCmd.Source "-chdir=$targetDir" init -input=false
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        switch ($Verb) {
+            "preview" { & $tofuCmd.Source "-chdir=$targetDir" plan -input=false }
+            "create"  { & $tofuCmd.Source "-chdir=$targetDir" apply -input=false -auto-approve }
+            "change"  { & $tofuCmd.Source "-chdir=$targetDir" apply -input=false -auto-approve }
+            "destroy" { & $tofuCmd.Source "-chdir=$targetDir" destroy -input=false -auto-approve }
+        }
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+}
+
+$delProtStr = if ($DeletionProtection) { "true" } else { "false" }
+$dryRunStr = if ($DryRun) { "true" } else { "false" }
 if ($AsJson) {
-    $delProtStr = if ($DeletionProtection) { "true" } else { "false" }
-    $dryRunStr = if ($DryRun) { "true" } else { "false" }
     $jsonOut = "{`"verb`":`"$Verb`",`"env`":`"$EnvName`",`"project_slug`":`"$ProjectSlug`",`"teardown_label`":`"$TeardownLabel`",`"deletion_protection`":$delProtStr,`"budget_cap_usd`":$BudgetCapUsd,`"dry_run`":$dryRunStr,`"status`":`"ok`"}"
     Write-Output $jsonOut
 } else {
-    $delProtStr = if ($DeletionProtection) { "true" } else { "false" }
-    $dryRunStr = if ($DryRun) { "true" } else { "false" }
     Write-Output "verb=$Verb env=$EnvName project_slug=$ProjectSlug teardown_label=$TeardownLabel deletion_protection=$delProtStr budget_cap_usd=$BudgetCapUsd dry_run=$dryRunStr status=ok"
 }

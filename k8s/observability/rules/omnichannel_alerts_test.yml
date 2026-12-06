@@ -76,7 +76,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
-              component: comp-012
+              component: observability
             exp_annotations:
               summary: Order API fast error-budget burn rate exceeded (5m/1h > 14.4x).
       - eval_time: 365m
@@ -84,7 +84,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
-              component: comp-012
+              component: observability
             exp_annotations:
               summary: Order API slow error-budget burn rate exceeded (30m/6h > 6x).
 
@@ -99,7 +99,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
-              component: comp-012
+              component: observability
               pool: core
             exp_annotations:
               summary: Risk circuit breaker trip latency >= 3s warning threshold.
@@ -111,7 +111,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
-              component: comp-012
+              component: observability
               pool: core
             exp_annotations:
               summary: Risk circuit breaker trip latency >= 5s critical threshold.
@@ -150,7 +150,7 @@ tests:
           - exp_labels:
               severity: warning
               env: prod
-              component: comp-012
+              component: observability
             exp_annotations:
               summary: Prod order acknowledgement p99 latency > 100ms.
       - eval_time: 5m
@@ -159,7 +159,7 @@ tests:
           - exp_labels:
               severity: warning
               env: local-sim
-              component: comp-012
+              component: observability
             exp_annotations:
               summary: Local-sim order acknowledgement p99 latency > 250ms.
       - eval_time: 5m
@@ -167,7 +167,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
-              component: comp-012
+              component: observability
               pool: core
             exp_annotations:
               summary: Missed execution fills detected in 5m window.
@@ -179,7 +179,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
-              component: comp-012
+              component: observability
               job: ws-web-gateway
             exp_annotations:
               summary: Private-plane Prometheus scrape target down for >= 1m.

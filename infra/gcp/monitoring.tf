@@ -1,6 +1,6 @@
-# COMP-012 / DEC-S2-02: GCP Cloud Monitoring Metrics Scope fallback IaC.
+# GCP Cloud Monitoring Metrics Scope fallback IaC.
 # Baseline alert policies persist in Cloud Monitoring even if self-hosted Prometheus/Grafana fails.
-# Shared root terraform{}/provider{} blocks live in versions.tf (TASK-015) / sibling files.
+# Shared root terraform{}/provider{} blocks live in versions.tf / sibling files.
 
 variable "monitoring_project_id" {
   description = "GCP project ID hosting the Cloud Monitoring Metrics Scope and fallback alert policies."
@@ -88,7 +88,7 @@ resource "google_monitoring_alert_policy" "order_api_5xx_fallback" {
 
   user_labels = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-012"
+    component = "observability"
     env       = var.monitoring_environment
     plane     = "gcp-fallback"
   }
@@ -125,7 +125,7 @@ resource "google_monitoring_alert_policy" "prometheus_pod_down_fallback" {
 
   user_labels = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-012"
+    component = "observability"
     env       = var.monitoring_environment
     plane     = "gcp-fallback"
   }

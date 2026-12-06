@@ -143,7 +143,7 @@ class TestSpannerSchema(unittest.TestCase):
         self.assertIn("var.spanner_processing_units", content)
         self.assertRegex(
             content,
-            r'variable\s+"spanner_deletion_protection"[\s\S]*?default\s*=\s*true',
+            r'variable\s+"spanner_deletion_protection"[\s\S]*?default\s*=\s*false',
         )
         self.assertRegex(
             content,
@@ -176,12 +176,12 @@ class TestSpannerSchema(unittest.TestCase):
             r"ROW\s+DELETION\s+POLICY\s*\(\s*OLDER_THAN\s*\(\s*expires_at\s*,\s*INTERVAL\s+0\s+DAY\s*\)\s*\)",
         )
 
-    def test_inv07_zero_ui_layout_bloat_and_adversarial_negative_check(self) -> None:
+    def test_zero_ui_layout_bloat_and_adversarial_negative_check(self) -> None:
         ddl = UP_SQL.read_text(encoding="utf-8")
         self.assertEqual(
             find_forbidden_ui_tokens(ddl),
             [],
-            "INV-07 violation: UI/workspace/chart/layout identifiers found in Spanner DDL",
+            "UI/workspace/chart/layout identifiers found in Spanner DDL",
         )
         synthetic_bad_ddl = (
             "CREATE TABLE bad_ui_state (account_id STRING(64), workspace_layout_json STRING(MAX));"

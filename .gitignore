@@ -9,8 +9,6 @@ node_modules/
 target/
 .pytest_cache/
 dist/
-**/.prd-state/
-docs/specs/
 .DS_Store
 Thumbs.db
 .idea/
@@ -21,7 +19,3 @@ Thumbs.db
 tfplan
 *-key.json
 service-account*.json
-.claude/
-.gemini/
-.specify/
-.agents/

@@ -90,7 +90,7 @@ variable "ncc_vpn_shared_secret" {
 locals {
   ncc_labels = {
     app       = "hybrid-stock-omnichannel-suite"
-    component = "comp-008"
+    component = "edge-network"
     env       = var.ncc_environment
   }
 }

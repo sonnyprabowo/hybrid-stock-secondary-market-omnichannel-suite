@@ -2,8 +2,6 @@
 
 - **Owner**: Site Reliability & Network Engineering
 - **Severity**: P1 (Regional Edge / Auxiliary Plane Degradation)
-- **Components**: `COMP-003`, `COMP-006`, `COMP-008`, `COMP-012`
-- **Requirements**: `REQ-004`, `REQ-006`, `REQ-012`, `REQ-013`, `REQ-014`
 
 ## Scope & Graceful Degradation Matrix
 
@@ -19,17 +17,17 @@
 ```mermaid
 flowchart TD
   GA["AWS Global Accelerator Anycast Edge"]
-  E1["us-east-1 NLB/Envoy (Primary)"]
-  E2["us-west-2 NLB/Envoy (Failover < 30s)"]
+  EDGE1["us-east-1 NLB/Envoy (Primary)"]
+  EDGE2["us-west-2 NLB/Envoy (Failover < 30s)"]
   PSC["Atlas PSC 10.16.200.0/24 Degraded Mode"]
   FCM["Mobile ResumeFromSeq Fallback (RPO = 0)"]
   MON["GCP Cloud Monitoring Fallback Alerts"]
 
-  GA --> |"10s Probe x 2 Fail"| E2
-  GA --> |"Healthy Primary"| E1
-  PSC --> |"Pause Presets Only, Spanner Stays Online"| E1
-  FCM --> |"Replay (last_seen_seq, head)"| E1
-  MON --> |"Prometheus Down Alert Continuity"| E1
+  GA --> |"10s Probe x 2 Fail"| EDGE2
+  GA --> |"Healthy Primary"| EDGE1
+  PSC --> |"Pause Presets Only, Spanner Stays Online"| EDGE1
+  FCM --> |"Replay (last_seen_seq, head)"| EDGE1
+  MON --> |"Prometheus Down Alert Continuity"| EDGE1
 ```
 
 ## Triage & Verification Commands (Multi-Line + Single-Line Twins)

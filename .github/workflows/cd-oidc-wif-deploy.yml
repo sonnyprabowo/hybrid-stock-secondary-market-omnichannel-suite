@@ -19,8 +19,7 @@ on:
         type: choice
         options:
           - plan
-          - apply
-          - destroy
+          - plan-destroy
   pull_request:
     branches:
       - main
@@ -65,7 +64,7 @@ jobs:
           for dir in infra/gcp infra/atlas; do
             tofu -chdir="${dir}" init -backend=false
             tofu -chdir="${dir}" validate
-            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${TF_ACTION}" = "destroy" ]; then
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${TF_ACTION}" = "plan-destroy" ]; then
               tofu -chdir="${dir}" plan -destroy -input=false
             else
               tofu -chdir="${dir}" plan -input=false
@@ -105,7 +104,7 @@ jobs:
           set -euo pipefail
           tofu -chdir=infra/aws init -backend=false
           tofu -chdir=infra/aws validate
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${TF_ACTION}" = "destroy" ]; then
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${TF_ACTION}" = "plan-destroy" ]; then
             tofu -chdir=infra/aws plan -destroy -input=false
           else
             tofu -chdir=infra/aws plan -input=false

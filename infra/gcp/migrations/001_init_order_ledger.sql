@@ -1,5 +1,5 @@
--- Cloud Spanner GoogleSQL DDL: Order & Margin Ledger (COMP-002)
--- Enforces RPO = 0, OCC row_version, monotonic account_seq_id, and INV-07 (0 bytes UI data).
+-- Cloud Spanner GoogleSQL DDL: Order & Margin Ledger
+-- Enforces RPO = 0, OCC row_version, monotonic account_seq_id, and zero-byte UI data exclusion.
 
 CREATE TABLE orders (
   account_id STRING(64) NOT NULL,

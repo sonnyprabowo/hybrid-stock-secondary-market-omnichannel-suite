@@ -2,8 +2,6 @@
 
 - **Owner**: Platform & FinOps Engineering
 - **Severity**: P1 (Cost Guardrail & Clean Teardown)
-- **Components**: `COMP-014`
-- **Requirements**: `REQ-017`, `REQ-018`, `REQ-019`, `REQ-020`
 
 ## Dated Monthly Cost Guardrail (Baseline: 2026-12-03)
 
@@ -20,7 +18,7 @@ flowchart TD
   OFF["Offline CI & Local-Sim ($0.00 / mo, ENABLE_WIF_DEPLOY = false)"]
   DRILL["Timed Dev Live Drill (<= $50.00 / mo, ENABLE_WIF_DEPLOY = true)"]
   TD["Scoped Teardown (app=hybrid-stock-omnichannel-suite)"]
-  VERIFY["Clean-Room Scan & Plan-Destroy (0 Orphans)"]
+  VERIFY["Repo Hygiene Scan & Plan-Destroy (0 Orphans)"]
 
   OFF --> |"Optional WIF Opt-In"| DRILL
   DRILL --> |"scripts/lifecycle.sh destroy / lifecycle.ps1 destroy"| TD
@@ -73,4 +71,4 @@ for dir in infra/aws infra/gcp infra/atlas; do tofu -chdir="${dir}" init -backen
 
 1. Confirm `vars.ENABLE_WIF_DEPLOY` remains unset or `'false'` on default branches and forks (`cd-oidc-wif-deploy.yml`).
 2. Confirm `prod` enforces `deletion_protection = true` while `dev` permits scoped teardown (`app=hybrid-stock-omnichannel-suite`) with `0` orphan resources.
-3. Run `python -X utf8 scripts/cleanroom_scan.py --root . --json` before committing or releasing to confirm `0` findings.
+3. Run `python -B -X utf8 scripts/check_repo_hygiene.py --root . --json` before committing or releasing to confirm `0` findings.
