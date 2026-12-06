@@ -181,6 +181,8 @@ class Ed25519PrivateKey:
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SIGNED_UPDATES_TF = REPO_ROOT / "infra" / "aws" / "signed_updates_cdn.tf"
+AWS_VARS_TF = REPO_ROOT / "infra" / "aws" / "variables.tf"
+AWS_OUTS_TF = REPO_ROOT / "infra" / "aws" / "outputs.tf"
 
 
 def canonical_manifest_bytes(manifest: dict[str, Any]) -> bytes:
@@ -350,12 +352,16 @@ class TestSignedUpdatesIaC(unittest.TestCase):
 
     def test_aws_root_coexistence_and_security_controls(self) -> None:
         content = SIGNED_UPDATES_TF.read_text(encoding="utf-8")
+        aws_vars = AWS_VARS_TF.read_text(encoding="utf-8")
+        aws_outs = AWS_OUTS_TF.read_text(encoding="utf-8")
 
         # Shared infra/aws root coexistence: must not collide with global_accelerator.tf provider/terraform blocks
         self.assertNotRegex(content, r"(?m)^\s*terraform\s*\{")
         self.assertNotRegex(content, r'(?m)^\s*provider\s+"aws"')
-        self.assertNotRegex(content, r'variable\s+"aws_primary_region"')
-        self.assertNotRegex(content, r'variable\s+"aws_failover_region"')
+        self.assertNotRegex(content, r'(?m)^\s*variable\s+"')
+        self.assertNotRegex(content, r'(?m)^\s*output\s+"')
+        self.assertIn("aws_primary_region", aws_vars)
+        self.assertIn("aws_failover_region", aws_vars)
 
         # CloudFront OAC + distribution + HTTPS/TLS + WAF + tags
         self.assertIn("aws_cloudfront_origin_access_control", content)
@@ -390,9 +396,10 @@ class TestSignedUpdatesIaC(unittest.TestCase):
         self.assertRegex(content, r'prefix\s*=\s*"installers/"')
         self.assertIn("manifests/", content)
         self.assertRegex(
-            content,
+            aws_vars,
             r'variable\s+"updater_noncurrent_expire_days"[\s\S]*?default\s*=\s*180\b',
         )
+        self.assertIn("updater_distribution_id", aws_outs)
         self.assertIn("aws_s3_bucket_policy", content)
         self.assertIn("s3:GetObject", content)
         self.assertIn("cloudfront.amazonaws.com", content)

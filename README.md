@@ -101,7 +101,7 @@ hybrid-stock-secondary-market-omnichannel-suite/
 
 ## Documentation
 
-- **Verification & FinOps**: [Verification Scope & Test Evidence](docs/proof/verification-evidence.md) · [Cost, Budget & Resource Parity](docs/proof/cost-and-resource-parity.md)
+- **Verification & FinOps**: [Verification Scope & Test Evidence](docs/proof/verification-evidence.md) · [Cost, Budget & Resource Parity](docs/proof/cost-and-resource-parity.md) · [TCO Cost Model (CSV)](docs/tco-cost-model.csv)
 - **ADRs**: [ADR-001: Wire Protocol Tiering](docs/adr/ADR-001-protocol-tiering-grpc-vs-delta-ws.md) · [ADR-002: Atlas via GCP PSC](docs/adr/ADR-002-mongodb-atlas-gcp-psc-vs-vpc-peering.md) · [ADR-003: Global Accelerator Anycast](docs/adr/ADR-003-aws-global-accelerator-anycast-vs-dns-failover.md) · [ADR-004: Monotonic Seq & Spanner Replay](docs/adr/ADR-004-monotonic-seq-spanner-gap-replay.md)
 - **Runbooks**: [RB-001: Risk Breaker & MFA Reset](docs/runbooks/RB-001-risk-breaker-halt-and-mfa-reset.md) · [RB-002: Anycast Failover & Degraded Modes](docs/runbooks/RB-002-anycast-failover-and-psc-degraded-mode.md) · [RB-003: Offline CI & Drill Teardown](docs/runbooks/RB-003-offline-ci-and-live-drill-teardown.md)
 - **Policies**: [SECURITY.md](SECURITY.md) · [LICENSE](LICENSE)

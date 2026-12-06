@@ -540,10 +540,12 @@ class TestDocCodeParity(unittest.TestCase):
         atlas_vars = (REPO_ROOT / "infra" / "atlas" / "variables.tf").read_text(encoding="utf-8")
         worm_tf = (REPO_ROOT / "infra" / "aws" / "worm_vault.tf").read_text(encoding="utf-8")
         bq_tf = (REPO_ROOT / "infra" / "gcp" / "bigquery_replay.tf").read_text(encoding="utf-8")
+        aws_vars = (REPO_ROOT / "infra" / "aws" / "variables.tf").read_text(encoding="utf-8")
+        gcp_vars = (REPO_ROOT / "infra" / "gcp" / "variables.tf").read_text(encoding="utf-8")
         bp_rs = (REPO_ROOT / "app" / "desktop-grpc-gw" / "src" / "backpressure.rs").read_text(encoding="utf-8")
         sim_py = (REPO_ROOT / "local-sim" / "sim_harness.py").read_text(encoding="utf-8")
 
-        source_combined = "\n".join((frr_onprem, ncc_tf, ga_tf, tgw_tf, atlas_vars))
+        source_combined = "\n".join((frr_onprem, ncc_tf, ga_tf, tgw_tf, atlas_vars, aws_vars, gcp_vars))
         for cidr in ("10.106.0.0/16", "10.16.0.0/16", "10.16.200.0/24", "10.26.0.0/16", "10.27.0.0/16"):
             self.assertIn(cidr, source_combined)
             self.assertIn(cidr, readme_text)
@@ -571,7 +573,8 @@ class TestDocCodeParity(unittest.TestCase):
         self.assertIn('mode  = "COMPLIANCE"', worm_tf)
         self.assertIn("84", worm_tf)
         self.assertIn("2592000", worm_tf)
-        self.assertIn("default     = 90", bq_tf)
+        self.assertIn("var.bq_hot_retention_days", bq_tf)
+        self.assertIn("default     = 90", gcp_vars)
         self.assertIn("MAX_QUEUE_DEPTH: usize = 10_000;", bp_rs)
 
         for token in ("COMPLIANCE", "84", "90", "30", "2592000", "10,000"):

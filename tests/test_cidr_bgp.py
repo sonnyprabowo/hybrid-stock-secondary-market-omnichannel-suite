@@ -13,9 +13,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GLOBAL_ACCEL_TF = REPO_ROOT / "infra" / "aws" / "global_accelerator.tf"
 TGW_VPN_TF = REPO_ROOT / "infra" / "aws" / "tgw_vpn.tf"
+AWS_VARS_TF = REPO_ROOT / "infra" / "aws" / "variables.tf"
+AWS_OUTS_TF = REPO_ROOT / "infra" / "aws" / "outputs.tf"
 NCC_NETWORK_TF = REPO_ROOT / "infra" / "gcp" / "ncc_network.tf"
+GCP_VARS_TF = REPO_ROOT / "infra" / "gcp" / "variables.tf"
+GCP_OUTS_TF = REPO_ROOT / "infra" / "gcp" / "outputs.tf"
 
 OWNED_TF_FILES = (GLOBAL_ACCEL_TF, TGW_VPN_TF, NCC_NETWORK_TF)
+ALL_NETWORK_TF_FILES = (*OWNED_TF_FILES, AWS_VARS_TF, AWS_OUTS_TF, GCP_VARS_TF, GCP_OUTS_TF)
 
 
 def find_overlapping_cidrs(cidrs: list[str]) -> list[tuple[str, str]]:
@@ -58,7 +63,7 @@ def extract_variable_names(tf_text: str) -> list[str]:
 
 class TestCidrBgpAndAnycast(unittest.TestCase):
     def test_required_files_exist_utf8_lf(self) -> None:
-        for path in OWNED_TF_FILES:
+        for path in ALL_NETWORK_TF_FILES:
             self.assertTrue(path.is_file(), f"Missing {path}")
             raw = path.read_bytes()
             self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), f"UTF-8 BOM found in {path}")
@@ -166,6 +171,8 @@ class TestCidrBgpAndAnycast(unittest.TestCase):
         ga_text = GLOBAL_ACCEL_TF.read_text(encoding="utf-8")
         tgw_text = TGW_VPN_TF.read_text(encoding="utf-8")
         ncc_text = NCC_NETWORK_TF.read_text(encoding="utf-8")
+        aws_vars_text = AWS_VARS_TF.read_text(encoding="utf-8")
+        gcp_vars_text = GCP_VARS_TF.read_text(encoding="utf-8")
 
         # No terraform {} block in any of the 3 files (owned by versions.tf)
         for path, text in (
@@ -182,25 +189,26 @@ class TestCidrBgpAndAnycast(unittest.TestCase):
         self.assertRegex(ga_text, r'alias\s*=\s*"failover"')
         self.assertNotRegex(tgw_text, r'provider\s+"aws"\s*\{')
 
-        ga_vars = extract_variable_names(ga_text)
-        self.assertIn("aws_primary_region", ga_vars)
-        self.assertIn("aws_failover_region", ga_vars)
-        for v in ga_vars:
-            if v not in ("aws_primary_region", "aws_failover_region"):
-                self.assertTrue(v.startswith("aws_ga_"), f"Unexpected GA variable name: {v}")
+        self.assertEqual(extract_variable_names(ga_text), [])
+        self.assertEqual(extract_variable_names(tgw_text), [])
+        self.assertEqual(extract_variable_names(ncc_text), [])
 
-        tgw_vars = extract_variable_names(tgw_text)
+        aws_vars = extract_variable_names(aws_vars_text)
+        self.assertIn("aws_primary_region", aws_vars)
+        self.assertIn("aws_failover_region", aws_vars)
+        ga_vars = [v for v in aws_vars if v.startswith("aws_ga_")]
+        self.assertGreater(len(ga_vars), 0)
+
+        tgw_vars = [v for v in aws_vars if v.startswith("aws_tgw_")]
         self.assertGreater(len(tgw_vars), 0)
-        for v in tgw_vars:
-            self.assertTrue(v.startswith("aws_tgw_"), f"Unexpected TGW variable name: {v}")
 
         # GCP provider non-collision: ncc_network.tf must NOT declare provider "google"
         self.assertNotRegex(ncc_text, r'provider\s+"google"\s*\{')
-        ncc_vars = extract_variable_names(ncc_text)
+        gcp_vars = extract_variable_names(gcp_vars_text)
+        ncc_vars = [v for v in gcp_vars if v.startswith("ncc_")]
         for req_var in ("ncc_project_id", "ncc_region", "ncc_environment"):
             self.assertIn(req_var, ncc_vars)
-        for v in ncc_vars:
-            self.assertTrue(v.startswith("ncc_"), f"Unexpected NCC variable name: {v}")
+        self.assertGreater(len(ncc_vars), 0)
 
         self.assertIn('resource "google_project_service" "ncc_compute_api"', ncc_text)
         self.assertIn('resource "google_project_service" "ncc_api"', ncc_text)
@@ -212,7 +220,9 @@ class TestCidrBgpAndAnycast(unittest.TestCase):
         ga_text = GLOBAL_ACCEL_TF.read_text(encoding="utf-8")
         tgw_text = TGW_VPN_TF.read_text(encoding="utf-8")
         ncc_text = NCC_NETWORK_TF.read_text(encoding="utf-8")
-        combined = "\n".join((ga_text, tgw_text, ncc_text))
+        aws_vars_text = AWS_VARS_TF.read_text(encoding="utf-8")
+        gcp_vars_text = GCP_VARS_TF.read_text(encoding="utf-8")
+        combined = "\n".join((ga_text, tgw_text, ncc_text, aws_vars_text, gcp_vars_text))
 
         required_cidrs = (
             "10.106.0.0/16",
@@ -262,10 +272,15 @@ class TestCidrBgpAndAnycast(unittest.TestCase):
     def test_bgp_asns_and_bfd_timers(self) -> None:
         tgw_text = TGW_VPN_TF.read_text(encoding="utf-8")
         ncc_text = NCC_NETWORK_TF.read_text(encoding="utf-8")
+        aws_vars_text = AWS_VARS_TF.read_text(encoding="utf-8")
+        gcp_vars_text = GCP_VARS_TF.read_text(encoding="utf-8")
 
         self.assertIn("65020", tgw_text)
+        self.assertIn("65020", aws_vars_text)
         self.assertIn("65010", ncc_text)
+        self.assertIn("65010", gcp_vars_text)
         self.assertIn("65000", ncc_text)
+        self.assertIn("65000", gcp_vars_text)
 
         asn_map = {"onprem": 65000, "gcp_ncc": 65010, "aws_tgw": 65020}
         self.assertEqual(find_colliding_asns(asn_map), [])
@@ -300,7 +315,7 @@ class TestCidrBgpAndAnycast(unittest.TestCase):
         self.assertIn("aws_lb", ga_text)
         self.assertIn("aws_ecs_task_definition", ga_text)
         self.assertIn("aws_ecs_service", ga_text)
-        self.assertRegex(ga_text, r"@sha256:[0-9a-f]{64}")
+        self.assertRegex(AWS_VARS_TF.read_text(encoding="utf-8"), r"@sha256:[0-9a-f]{64}")
         self.assertRegex(ga_text, r'"user"\s*:\s*"10001:10001"|user\s*=\s*"10001:10001"')
 
     def test_adversarial_overlapping_cidrs_and_colliding_asns(self) -> None:

@@ -13,6 +13,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WORM_TF = REPO_ROOT / "infra" / "aws" / "worm_vault.tf"
 BQ_TF = REPO_ROOT / "infra" / "gcp" / "bigquery_replay.tf"
+AWS_VARS_TF = REPO_ROOT / "infra" / "aws" / "variables.tf"
+GCP_VARS_TF = REPO_ROOT / "infra" / "gcp" / "variables.tf"
 
 SECONDS_30_DAYS = 30 * 24 * 60 * 60  # 2592000
 MS_90_DAYS = 90 * 24 * 60 * 60 * 1000  # 7776000000
@@ -122,7 +124,7 @@ class TestWormRetention(unittest.TestCase):
     """Verification suite for 7-year WORM vault and BigQuery hot replay."""
 
     def test_required_files_exist_utf8_lf(self) -> None:
-        for path in (WORM_TF, BQ_TF):
+        for path in (WORM_TF, BQ_TF, AWS_VARS_TF, GCP_VARS_TF):
             self.assertTrue(path.is_file(), f"Missing required IaC file: {path}")
             raw = path.read_bytes()
             self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), f"{path.name} must not have UTF-8 BOM")
@@ -226,19 +228,19 @@ class TestWormRetention(unittest.TestCase):
 
     def test_aws_worm_vault_and_root_coexistence(self) -> None:
         text = WORM_TF.read_text(encoding="utf-8")
+        aws_vars_text = AWS_VARS_TF.read_text(encoding="utf-8")
 
         # Root coexistence: must NOT collide with global_accelerator.tf / versions.tf
         self.assertNotRegex(text, r"(?m)^\s*terraform\s*\{")
         self.assertNotRegex(text, r'(?m)^\s*provider\s+"aws"\s*\{')
-        self.assertNotRegex(text, r'variable\s+"aws_primary_region"')
-        self.assertNotRegex(text, r'variable\s+"aws_failover_region"')
+        self.assertEqual(re.findall(r'variable\s+"([^"]+)"', text), [])
         self.assertNotIn("aws_iam_access_key", text)
 
         # S3 Object Lock COMPLIANCE 7-year (84-month) + CRR + KMS + public access block
         self.assertRegex(text, r"object_lock_enabled\s*=\s*true")
         self.assertRegex(text, r"force_destroy\s*=\s*false")
         self.assertRegex(text, r'mode\s*=\s*"COMPLIANCE"')
-        self.assertIn("var.worm_retention_years >= 7", text)
+        self.assertIn("var.worm_retention_years >= 7", aws_vars_text)
         self.assertIn("84", text)
         self.assertRegex(text, r"enable_key_rotation\s*=\s*true")
         self.assertIn("aws_s3_bucket_object_lock_configuration", text)
@@ -329,25 +331,25 @@ class TestWormRetention(unittest.TestCase):
 
     def test_worm_delete_deny_and_ttl_policy_simulations(self) -> None:
         # Ensure real TF configs exist and bind expected values before simulating
-        worm_text = WORM_TF.read_text(encoding="utf-8")
-        bq_text = BQ_TF.read_text(encoding="utf-8")
+        aws_vars_text = AWS_VARS_TF.read_text(encoding="utf-8")
+        gcp_vars_text = GCP_VARS_TF.read_text(encoding="utf-8")
 
         ret_match = re.search(
-            r'variable\s+"worm_retention_years"[\s\S]*?default\s*=\s*(\d+)', worm_text
+            r'variable\s+"worm_retention_years"[\s\S]*?default\s*=\s*(\d+)', aws_vars_text
         )
         self.assertIsNotNone(ret_match)
         retention_years = int(ret_match.group(1))
         self.assertEqual(retention_years, 7)
 
         ttl_match = re.search(
-            r'variable\s+"cache_session_ttl_seconds"[\s\S]*?default\s*=\s*(\d+)', worm_text
+            r'variable\s+"cache_session_ttl_seconds"[\s\S]*?default\s*=\s*(\d+)', aws_vars_text
         )
         self.assertIsNotNone(ttl_match)
         session_ttl_s = int(ttl_match.group(1))
         self.assertEqual(session_ttl_s, SECONDS_30_DAYS)
 
         bq_days_match = re.search(
-            r'variable\s+"bq_hot_retention_days"[\s\S]*?default\s*=\s*(\d+)', bq_text
+            r'variable\s+"bq_hot_retention_days"[\s\S]*?default\s*=\s*(\d+)', gcp_vars_text
         )
         self.assertIsNotNone(bq_days_match)
         bq_expiration_ms = int(bq_days_match.group(1)) * 86400000

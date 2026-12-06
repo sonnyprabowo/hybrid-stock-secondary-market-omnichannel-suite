@@ -1,34 +1,6 @@
 # BigQuery US Multi-Region 90-Day (7776000000 ms) Hot Tick & Audit Replay IaC.
 # Shared GCP root provider blocks live in versions.tf / spanner_ledger.tf coexistence rules.
 
-variable "bq_project_id" {
-  description = "GCP project ID hosting the BigQuery US multi-region 90-day hot analytical replay dataset."
-  type        = string
-}
-
-variable "bq_environment" {
-  description = "Deployment environment label (dev, staging, prod) for BigQuery hot replay."
-  type        = string
-  default     = "prod"
-}
-
-variable "bq_hot_retention_days" {
-  description = "BigQuery hot analytical replay retention window in days (90 days = 7776000000 ms)."
-  type        = number
-  default     = 90
-
-  validation {
-    condition     = var.bq_hot_retention_days >= 1 && var.bq_hot_retention_days <= 90
-    error_message = "BigQuery hot replay retention must be between 1 and 90 days (7776000000 ms)."
-  }
-}
-
-variable "bq_deletion_protection" {
-  description = "Protect BigQuery hot replay dataset and partitioned tables against accidental deletion."
-  type        = bool
-  default     = true
-}
-
 resource "google_project_service" "bigquery_api" {
   project            = var.bq_project_id
   service            = "bigquery.googleapis.com"

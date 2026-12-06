@@ -2,53 +2,6 @@
 # Shared infra/aws root coexistence: provider "aws", provider "aws.failover", and terraform {}
 # are owned by global_accelerator.tf.
 
-variable "updater_environment" {
-  description = "Deployment environment identifier for Desktop auto-updater resources."
-  type        = string
-  default     = "prod"
-}
-
-variable "updater_domain_name" {
-  description = "Custom CNAME alias for the signed Desktop auto-updater CloudFront distribution."
-  type        = string
-  default     = "updates.example.com"
-}
-
-variable "updater_acm_certificate_arn" {
-  description = "ACM certificate ARN in us-east-1 covering updater_domain_name."
-  type        = string
-  default     = "arn:aws:acm:us-east-1:123456789012:certificate/11111111-1111-1111-1111-111111111111"
-}
-
-variable "updater_waf_web_acl_arn" {
-  description = "Optional AWS WAFv2 Web ACL ARN attached to the CloudFront distribution."
-  type        = string
-  default     = null
-}
-
-variable "updater_failover_region" {
-  description = "Secondary AWS region for S3 Cross-Region Replication (CRR) of signed releases."
-  type        = string
-  default     = "us-west-2"
-}
-
-variable "updater_noncurrent_expire_days" {
-  description = "Days before non-current installer blobs under installers/ expire."
-  type        = number
-  default     = 180
-
-  validation {
-    condition     = var.updater_noncurrent_expire_days >= 1
-    error_message = "updater_noncurrent_expire_days must be at least 1 day."
-  }
-}
-
-variable "updater_bucket_prefix" {
-  description = "Prefix for primary and replica S3 buckets holding signed Desktop releases."
-  type        = string
-  default     = "hybrid-stock-desktop-updates"
-}
-
 locals {
   updater_common_tags = {
     app         = "hybrid-stock-omnichannel-suite"
@@ -406,28 +359,4 @@ resource "aws_s3_bucket_policy" "updates_primary_oac" {
       }
     ]
   })
-}
-
-# ------------------------------------------------------------------------------
-# Outputs
-# ------------------------------------------------------------------------------
-
-output "updater_distribution_id" {
-  description = "CloudFront distribution ID for signed Desktop auto-updates."
-  value       = aws_cloudfront_distribution.updates_cdn.id
-}
-
-output "updater_distribution_domain_name" {
-  description = "CloudFront domain name serving signed Desktop auto-updates."
-  value       = aws_cloudfront_distribution.updates_cdn.domain_name
-}
-
-output "updater_primary_bucket_name" {
-  description = "Primary S3 bucket name for signed Desktop release manifests and installers."
-  value       = aws_s3_bucket.updates_primary.id
-}
-
-output "updater_replica_bucket_name" {
-  description = "Failover S3 CRR replica bucket name for signed Desktop releases."
-  value       = aws_s3_bucket.updates_replica.id
 }

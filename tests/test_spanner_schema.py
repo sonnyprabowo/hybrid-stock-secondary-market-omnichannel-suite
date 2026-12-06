@@ -7,6 +7,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SPANNER_TF = REPO_ROOT / "infra" / "gcp" / "spanner_ledger.tf"
+GCP_VARS_TF = REPO_ROOT / "infra" / "gcp" / "variables.tf"
 UP_SQL = REPO_ROOT / "infra" / "gcp" / "migrations" / "001_init_order_ledger.sql"
 DOWN_SQL = REPO_ROOT / "infra" / "gcp" / "migrations" / "002_down_order_ledger.sql"
 
@@ -131,6 +132,8 @@ class TestSpannerSchema(unittest.TestCase):
 
     def test_spanner_tf_guardrails(self) -> None:
         content = SPANNER_TF.read_text(encoding="utf-8")
+        gcp_vars = GCP_VARS_TF.read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r'variable\s+"([^"]+)"', content), [])
         self.assertIn("google_project_service", content)
         self.assertIn("spanner.googleapis.com", content)
         self.assertRegex(content, r"disable_on_destroy\s*=\s*false\b")
@@ -142,11 +145,11 @@ class TestSpannerSchema(unittest.TestCase):
         self.assertIn("force_destroy", content)
         self.assertIn("var.spanner_processing_units", content)
         self.assertRegex(
-            content,
+            gcp_vars,
             r'variable\s+"spanner_deletion_protection"[\s\S]*?default\s*=\s*false',
         )
         self.assertRegex(
-            content,
+            gcp_vars,
             r'variable\s+"spanner_processing_units"[\s\S]*?default\s*=\s*100\b',
         )
         self.assertIn("google_service_account", content)

@@ -12,6 +12,7 @@ RULES_DIR = OBS_DIR / "rules"
 ALERTS_YML = RULES_DIR / "omnichannel_alerts.yml"
 ALERTS_TEST_YML = RULES_DIR / "omnichannel_alerts_test.yml"
 MONITORING_TF = REPO_ROOT / "infra" / "gcp" / "monitoring.tf"
+GCP_VARS_TF = REPO_ROOT / "infra" / "gcp" / "variables.tf"
 
 PROM_IMAGE = (
     "prom/prometheus:v3.16.0"
@@ -220,24 +221,24 @@ class TestPrometheusAlertsAndObservability(unittest.TestCase):
 
     def test_gcp_monitoring_tf_fallback_and_lint(self) -> None:
         self.assertTrue(MONITORING_TF.is_file(), f"Missing {MONITORING_TF}")
+        self.assertTrue(GCP_VARS_TF.is_file(), f"Missing {GCP_VARS_TF}")
         tf_text = MONITORING_TF.read_text(encoding="utf-8")
+        gcp_vars_text = GCP_VARS_TF.read_text(encoding="utf-8")
         self.assertNotRegex(tf_text, r"(?m)^\s*terraform\s*\{")
         self.assertNotRegex(tf_text, r"(?m)^\s*provider\s+\"")
-        declared_vars = re.findall(r'variable\s+"([^"]+)"', tf_text)
+        self.assertEqual(re.findall(r'variable\s+"([^"]+)"', tf_text), [])
+        declared_vars = [
+            v for v in re.findall(r'variable\s+"([^"]+)"', gcp_vars_text) if v.startswith("monitoring_")
+        ]
         self.assertGreaterEqual(len(declared_vars), 4)
-        for var_name in declared_vars:
-            self.assertTrue(
-                var_name.startswith("monitoring_"),
-                f"Variable {var_name} must use monitoring_* prefix",
-            )
         for required_resource in (
             '"monitoring.googleapis.com"',
             "google_monitoring_notification_channel",
             "google_monitoring_alert_policy",
             "google_monitoring_monitored_project",
-            "@example.com",
         ):
             self.assertIn(required_resource, tf_text)
+        self.assertIn("@example.com", gcp_vars_text)
 
         ran_fmt = False
         tf_bin = shutil.which("terraform")

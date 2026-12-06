@@ -1,26 +1,4 @@
-variable "aws_tgw_environment" {
-  description = "Deployment environment label (dev, staging, prod)."
-  type        = string
-  default     = "prod"
-}
-
-variable "aws_tgw_asn" {
-  description = "AWS Transit Gateway BGP Autonomous System Number (ASN 65020)."
-  type        = number
-  default     = 65020
-}
-
-variable "aws_tgw_gcp_asn" {
-  description = "GCP Network Connectivity Center Cloud Router BGP ASN (ASN 65010)."
-  type        = number
-  default     = 65010
-}
-
-variable "aws_tgw_gcp_peer_ip" {
-  description = "RFC 5737 documentation IP representing the GCP HA VPN gateway peer."
-  type        = string
-  default     = "198.51.100.10"
-}
+# AWS Transit Gateway (ASN 65020) <-> GCP NCC (ASN 65010) HA VPN
 
 locals {
   aws_tgw_common_tags = {

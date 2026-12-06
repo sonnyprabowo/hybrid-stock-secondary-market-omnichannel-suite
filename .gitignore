@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .terraform/
+.tofu/
 .venv/
 *.tfstate*
 .env

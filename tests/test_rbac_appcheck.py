@@ -11,6 +11,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 INFRA_GCP_DIR = REPO_ROOT / "infra" / "gcp"
 GKE_TF = INFRA_GCP_DIR / "gke_4pools.tf"
 APPCHECK_TF = INFRA_GCP_DIR / "firebase_appcheck.tf"
+GCP_VARS_TF = INFRA_GCP_DIR / "variables.tf"
+GCP_OUTS_TF = INFRA_GCP_DIR / "outputs.tf"
 NODEPOOLS_DIR = REPO_ROOT / "k8s" / "nodepools"
 POLICIES_DIR = REPO_ROOT / "k8s" / "policies"
 POLICY_PY = POLICIES_DIR / "rbac_appcheck_policy.py"
@@ -83,6 +85,8 @@ class TestRbacAppCheckAndGke(unittest.TestCase):
         expected_files = [
             GKE_TF,
             APPCHECK_TF,
+            GCP_VARS_TF,
+            GCP_OUTS_TF,
             *(NODEPOOLS_DIR / f for f in NODEPOOL_FILES),
             *(POLICIES_DIR / f for f in POLICY_FILES),
         ]
@@ -195,20 +199,21 @@ class TestRbacAppCheckAndGke(unittest.TestCase):
     def test_gcp_root_coexistence_and_gke_4pools_guardrails(self) -> None:
         gke_src = GKE_TF.read_text(encoding="utf-8")
         appcheck_src = APPCHECK_TF.read_text(encoding="utf-8")
+        gcp_vars_src = GCP_VARS_TF.read_text(encoding="utf-8")
 
         for fname, src in ((GKE_TF.name, gke_src), (APPCHECK_TF.name, appcheck_src)):
             self.assertNotRegex(src, r"^\s*terraform\s*\{", f"{fname} must not declare terraform {{}}")
             self.assertNotRegex(src, r'^\s*provider\s+"google"', f"{fname} must not declare provider google")
             self.assertNotIn("google_service_account_key", src, f"{fname} must not create static SA keys")
+            self.assertEqual(re.findall(r'variable\s+"([^"]+)"', src), [], f"{fname} must not duplicate variables.tf")
 
-        for var_name in re.findall(r'variable\s+"([^"]+)"', gke_src):
-            self.assertTrue(var_name.startswith("gke_"), f"Variable {var_name} must use gke_ prefix")
-        for var_name in re.findall(r'variable\s+"([^"]+)"', appcheck_src):
-            self.assertTrue(var_name.startswith("appcheck_"), f"Variable {var_name} must use appcheck_ prefix")
+        all_gcp_vars = re.findall(r'variable\s+"([^"]+)"', gcp_vars_src)
+        self.assertGreater(len([v for v in all_gcp_vars if v.startswith("gke_")]), 0)
+        self.assertGreater(len([v for v in all_gcp_vars if v.startswith("appcheck_")]), 0)
 
-        self.assertIn("prod-omnichannel-trading-gke", gke_src)
+        self.assertIn("prod-omnichannel-trading-gke", gcp_vars_src)
         self.assertRegex(gke_src, r"location\s*=\s*var\.gke_region")
-        self.assertRegex(gke_src, r'default\s*=\s*"us-central1"')
+        self.assertRegex(gcp_vars_src, r'default\s*=\s*"us-central1"')
         self.assertRegex(gke_src, r"remove_default_node_pool\s*=\s*true")
         self.assertRegex(gke_src, r"initial_node_count\s*=\s*1")
         self.assertRegex(gke_src, r"deletion_protection\s*=\s*var\.gke_deletion_protection")
@@ -242,7 +247,7 @@ class TestRbacAppCheckAndGke(unittest.TestCase):
         self.assertIn("google_firebase_app_check_app_attest_config", appcheck_src)
         self.assertIn("google_iam_workload_identity_pool", appcheck_src)
         self.assertIn("google_iam_workload_identity_pool_provider", appcheck_src)
-        self.assertIn("https://oidc.example.com/ci", appcheck_src)
+        self.assertIn("https://oidc.example.com/ci", gcp_vars_src)
         self.assertGreaterEqual(len(re.findall(r'resource\s+"google_service_account"', appcheck_src)), 4)
 
     def test_kubectl_kustomize_nodepools_and_policies(self) -> None:
